@@ -1588,6 +1588,11 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
 .ep-b{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:8px} .ep-bc{padding:8px 10px;border-radius:10px;background:var(--surface-2);font-size:12.5px;line-height:1.4} .ep-bc p{margin:4px 0 0}
 .ep-dep{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:8px} .ep-dep li{display:flex;gap:10px;align-items:flex-start} .ep-ar{display:flex;gap:3px;flex:none;padding-top:2px}
 .ep-a{font-size:11px} .ep-n{display:flex;flex-direction:column;gap:1px;font-size:13.5px} .ep-n small{color:var(--muted);font-size:12px} .ep-why{color:var(--dim)!important}
+/* Cluster im Depot-Check, Quartalszahlen-Szenarien */
+.ep-mx{width:100%;border-collapse:collapse;margin:4px 0 10px;font-size:12.5px} .ep-mx th,.ep-mx td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top} .ep-mx thead th{color:var(--dim);font-weight:600;font-size:11.5px}
+.ep-cl{margin:0 0 6px} .ep-cl summary{display:flex;align-items:center;gap:8px} .ep-cl summary small{color:var(--dim)}
+.ep-chips2{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px} .ep-chip{display:inline-flex;align-items:center;gap:3px;padding:3px 8px;border-radius:9px;background:var(--surface-2);font-size:12px;font-weight:600}
+.eq-mv{font-size:13px} .eq-sp{font-size:12px;color:var(--muted)} .eq-mk{margin-top:4px}
 
 </style>
 </head>
@@ -3888,6 +3893,13 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
         list.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
         return list[0] || null;
       });
+  };
+  /* Vergangene Termine (gut ein Jahr) mit Uhrzeit vor/nach Börse: für die Kursreaktion auf frühere Zahlen; einen Tag gespeichert */
+  A.earningsPast = function (t) {
+    var now = Date.now();
+    return A.fh('/calendar/earnings', { symbol: t, from: U.ymd(now - 400 * D), to: U.ymd(now - D) }, D, 'fh:earnp:' + t, true).then(function (d) {
+      return ((d && d.earningsCalendar) || []).filter(function (x) { return x && x.date; }).sort(function (a, b) { return a.date < b.date ? 1 : -1; }).slice(0, 6);
+    });
   };
   A.earningsHistory = function (t) { return A.fh('/stock/earnings', { symbol: t, limit: 4 }, D, 'fh:earnh:' + t, true); };
   A.recommendation = function (t) { return A.fh('/stock/recommendation', { symbol: t }, D, 'fh:reco:' + t, true); };
@@ -19429,6 +19441,23 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
     }
     el.innerHTML = facts && facts.done ? factsHtml(facts) : UI.loading();
   }
+  /* Quartalszahlen-Szenarien & Makro (31-earn-prep): frühere Termine einmal je Wert, alles andere ist schon geladen */
+  var earnPast = { sym: '', list: null, busy: false };
+  function drawEarnPrep() {
+    var el = byId('sEarnPrep');
+    if (!el || !sym || !BC.earnPrep) return;
+    if (BC.sym.isUS(sym) && A.hasFinnhub() && earnPast.sym !== sym.id && !earnPast.busy) {
+      var s0 = sym.id;
+      earnPast = { sym: '', list: null, busy: true };
+      A.earningsPast(sym.t).then(function (l) { earnPast = { sym: s0, list: l, busy: false }; if (sym && sym.id === s0) drawEarnPrep(); },
+        function () { earnPast = { sym: s0, list: [], busy: false }; if (sym && sym.id === s0) drawEarnPrep(); });
+    }
+    var ta = tech.a && tech.id === cid() ? tech.a : null, cal = firm.cal || (A.calLast() || {}).d || [];
+    try {
+      el.innerHTML = BC.earnPrep.html({ sym: sym, next: facts && facts.next, hist: facts && facts.hist, past: earnPast.sym === sym.id ? earnPast.list : null,
+        bars: ta ? ta.bars : null, atrPct: ta && ta.volat ? ta.volat.atrPct : null, cal: cal, positions: BC.depot.list(), now: Date.now(), px: tpx() });
+    } catch (err) { el.innerHTML = UI.notice('Die Szenarien lassen sich gerade nicht berechnen.'); }
+  }
   function loadFacts(r) {
     var o = { done: false };
     facts = o;
@@ -19441,7 +19470,7 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
     ]).then(function () {
       o.done = true;
       if (!alive(r)) return;
-      drawFacts(); drawNext(); drawFirm(); drawPre();
+      drawFacts(); drawNext(); drawFirm(); drawPre(); drawEarnPrep();
       /* Termin der Quartalszahlen fließt in den Einstiegs-Check */
       if (o.next && tech.d && tech.id === cid()) { analyzeNow(); if (tab === 'facts' && sub === 'tech') drawTech(); }
     });
@@ -19802,6 +19831,7 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
     if (own) h += UI.panel('Kurs und Volumen', '<div id="sStatsFull"></div>');
     if (!cr) {
       h += UI.panel('Quartalszahlen und Analysten', '<div id="sFacts"></div>');
+      if (BC.earnPrep) h += UI.panel('Quartalszahlen-Szenarien & Makro', '<div id="sEarnPrep"></div>', { cls: 'ta-panel ep-panel', source: 'Termin und Schätzungen: Finnhub; Reaktionen aus den Tageskerzen; Makro aus dem Wirtschaftskalender. Einordnung, keine Prognose.' });
       if (fh) h += UI.panel('Insider und Pflichtmeldungen', '<div id="sFilings"></div>', { source: 'Primärquelle: Meldungen an die US-Börsenaufsicht SEC, abgerufen über Finnhub.' });
       h += UI.panel('Kennzahlen', '<div id="sFund"></div>', { source: 'Quelle: Finnhub, nach den Berichten des Unternehmens.' });
       h += UI.panel('Unternehmen', '<div id="sProf"></div>');
@@ -19825,7 +19855,7 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
     else if (tab === 'nv') { if (showsNews()) drawNews(); if (showsVoices()) { drawTwits(); drawX(); startSocial(); } }
     else if (sub === 'tech' || sub === 'chart') loadTech(run);
     else if (sub === 'trade') { loadTrade(run); if (!tech.a) loadTech(run); }
-    else { drawStats(); drawFacts(); drawFilings(); drawFund(); loadProf(run); drawFirm(); loadFirm(run); }
+    else { drawStats(); drawFacts(); drawFilings(); drawFund(); loadProf(run); drawFirm(); loadFirm(run); drawEarnPrep(); }
     var nav = byId('sNav');
     if (adjust && nav) {
       var gap = el.getBoundingClientRect().top - nav.getBoundingClientRect().bottom;
@@ -25391,7 +25421,8 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
 
   /* Depot-Klassen: Name, Kurz-Begründung */
   E.CLS = {
-    tech: ['Wachstum / Tech', 'hohe Bewertung auf künftige Gewinne – reagiert stark auf Zinserwartungen'],
+    tech: ['Wachstum / Tech & KI', 'hohe Bewertung auf künftige Gewinne – reagiert stark auf Zinserwartungen'],
+    spek: ['Spekulative Nebenwerte', 'kleine, schwankungsstarke Werte (z. B. Hanf, Biotech, junge Technologien) – hängen an Risikofreude und Zinsen'],
     krypto: ['Krypto-nah', 'hängt an der Risikofreude und an der Liquidität – reagiert meist am heftigsten'],
     zins: ['Zinssensitiv', 'viel Schulden oder anleiheähnlich (Immobilien, Versorger) – steigende Renditen drücken'],
     fin: ['Banken / Finanzen', 'verdienen an höheren Zinsen und einer steileren Zinskurve'],
@@ -25402,11 +25433,11 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
     cash: ['Konto', 'keine Kursbewegung; profitiert bei höheren Zinsen']
   };
   /* Richtung je Szenario: +1 eher Rückenwind, −1 eher Gegenwind, 0 kaum betroffen. B[0] = straffer/heißer/stärker, B[1] = lockerer/kühler/schwächer */
-  var FX = {
-    rate: { tech: [-1, 1], krypto: [-1, 1], zins: [-1, 1], fin: [1, -1], def: [0, 0], zykl: [-1, 1], breit: [-1, 1], misc: [-1, 1], cash: [1, -1] },
-    cpi: { tech: [-1, 1], krypto: [-1, 1], zins: [-1, 1], fin: [1, 0], def: [0, 0], zykl: [0, 1], breit: [-1, 1], misc: [-1, 1], cash: [1, -1] },
-    nfp: { tech: [-1, 1], krypto: [-1, 1], zins: [-1, 1], fin: [1, -1], def: [0, 1], zykl: [1, -1], breit: [0, 0], misc: [0, 0], cash: [1, -1] },
-    gdp: { tech: [0, 0], krypto: [0, 0], zins: [-1, 1], fin: [1, -1], def: [-1, 1], zykl: [1, -1], breit: [1, -1], misc: [0, -1], cash: [0, 0] }
+  var FX = E.FX = {
+    rate: { spek: [-1, 1], tech: [-1, 1], krypto: [-1, 1], zins: [-1, 1], fin: [1, -1], def: [0, 0], zykl: [-1, 1], breit: [-1, 1], misc: [-1, 1], cash: [1, -1] },
+    cpi: { spek: [-1, 1], tech: [-1, 1], krypto: [-1, 1], zins: [-1, 1], fin: [1, 0], def: [0, 0], zykl: [0, 1], breit: [-1, 1], misc: [-1, 1], cash: [1, -1] },
+    nfp: { spek: [-1, 1], tech: [-1, 1], krypto: [-1, 1], zins: [-1, 1], fin: [1, -1], def: [0, 1], zykl: [1, -1], breit: [0, 0], misc: [0, 0], cash: [1, -1] },
+    gdp: { spek: [1, -1], tech: [0, 0], krypto: [0, 0], zins: [-1, 1], fin: [1, -1], def: [-1, 1], zykl: [1, -1], breit: [1, -1], misc: [0, -1], cash: [0, 0] }
   };
   /* Kern-Termine: Erkennung im Kalender, Ausgangslage, worauf achten, Szenario A, Szenario B (zwei Richtungen) */
   E.KINDS = [
@@ -25467,6 +25498,21 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
     def: 'KO PG JNJ PFE MRK ABBV WMT COST MCD CL KMB LLY UNH', fin: 'JPM BAC WFC GS MS C V MA AXP BRK.B SCHW', zins: 'NEE DUK SO O AMT PLD SPG', zykl: 'XOM CVX CAT DE BA GE HON FCX NUE' };
   var BIGM = {};
   Object.keys(BIG).forEach(function (c) { BIG[c].split(' ').forEach(function (t) { BIGM[t] = c; }); });
+  /* Rückfall-Einordnung für Werte, die weder Scanner-Branche noch Großwert-Liste kennen (Ticker, dann Name) */
+  var FALLT = {};
+  [['krypto', 'IREN CIFR MARA RIOT CLSK HUT WULF BITF CORZ BTDR APLD HIVE COIN MSTR HOOD GLXY BTBT CAN SDIG', 'Bitcoin-Miner bzw. Rechenzentren für KI – hängen an Bitcoin-Kurs und Risikofreude'],
+    ['tech', 'CRWV SMCI ARM DELL VRT ANET MRVL ONTO', 'KI-Infrastruktur – wachstumsstark, zinssensitiv'],
+    ['zins', 'PLUG BE FCEL BLDP NEL ITM ENPH RUN SEDG FSLR', 'Wasserstoff und neue Energie – kapitalintensiv, reagiert stark auf Zinsen'],
+    ['spek', 'TLRY CGC CRON ACB SNDL', 'Hanf und Cannabis – klein und schwankungsstark']].forEach(function (x) { x[1].split(' ').forEach(function (t) { FALLT[t] = [x[0], x[2]]; }); });
+  var FALLN = [[/iren|cipher|bitcoin|krypto|crypto|coin|blockchain|mining|miner|digital asset/i, 'krypto', 'Bitcoin- bzw. Krypto-nah'],
+    [/nucera|wasserstoff|hydrogen|elektroly|electroly|fuel ?cell|brennstoff|solar|wind/i, 'zins', 'Wasserstoff und neue Energie – kapitalintensiv, reagiert stark auf Zinsen'],
+    [/synbiotic|cannabis|hanf|hemp|cbd|biotech|pharma ?start/i, 'spek', 'Hanf, Cannabis, Biotech – klein und schwankungsstark'],
+    [/nvidia|semicon|halbleiter|cloud|software|\bai\b|\bki\b/i, 'tech', 'KI und Tech – wachstumsstark, zinssensitiv']];
+  E.fallback = function (t, name) {
+    if (t && FALLT[t]) return { cls: FALLT[t][0], note: FALLT[t][1] };
+    for (var i = 0; i < FALLN.length; i++) if (FALLN[i][0].test(name || '')) return { cls: FALLN[i][1], note: FALLN[i][2] };
+    return null;
+  };
   function scanRows() {
     try {
       var en = U.cacheEntry('gh:scanner', true), S = BC.scan;
@@ -25487,8 +25533,12 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
     var o = { p: p, name: name || t || 'Position', t: t, lev: p.kind === 'warrant' || /turbo|knock|optionsschein|hebel/i.test(name), usd: !!(s && BC.sym && BC.sym.isUS && BC.sym.isUS(s)) || p.kind === 'crypto', cls: '', src: '' };
     if (p.kind === 'cash') { o.cls = 'cash'; o.src = 'Konto'; o.usd = false; return o; }
     if (p.kind === 'crypto') { o.cls = 'krypto'; o.src = 'Kryptowährung'; return o; }
-    var r = P && t && BC.scan && BC.scan.find ? BC.scan.find(P, t) : null;
-    if (r && secCls(r.sec)) { o.cls = secCls(r.sec); o.src = 'Branche ' + r.sec; o.vol = r.atr; }
+    var r = P && t && BC.scan && BC.scan.find ? BC.scan.find(P, t) : null, fb = E.fallback(t, name + ' ' + ((s && s.n) || ''));
+    if (r) o.vol = r.atr;
+    /* Hebelprodukte: eingeordnet wie ihr Basiswert */
+    if (o.lev) o.u = t;
+    if (fb && (FALLT[t] || !(r && secCls(r.sec)) && !BIGM[t])) { o.cls = fb.cls; o.src = fb.note; }
+    else if (r && secCls(r.sec)) { o.cls = secCls(r.sec); o.src = 'Branche ' + r.sec; }
     else if (BIGM[t]) { o.cls = BIGM[t]; o.src = 'bekannter Großwert'; }
     else if (/bitcoin|krypto|crypto|coin|blockchain|mining|miner/i.test(name)) { o.cls = 'krypto'; o.src = 'Name'; }
     else if (/msci|etf|index|world|s&p|nasdaq|dax|stoxx|fonds/i.test(name)) { o.cls = 'breit'; o.src = 'Index oder Fonds'; }
@@ -25506,7 +25556,7 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
       if (o.lev) why += '; als Hebelprodukt verstärkt sich jede Bewegung des Basiswerts';
       if (o.vol >= 4) why += '; schwankungsstark (Tagesspanne um ' + U.num(o.vol, 1) + ' %)';
       if (o.usd && (ev.k === 'fed' || ev.k === 'ecb')) why += '; in Dollar notiert – der Wechselkurs wirkt mit';
-      return { name: o.name, t: o.t, cls: o.cls, clsN: C[0], src: o.src, b: d, why: why, lev: o.lev };
+      return { name: o.name, t: o.t, u: o.u || '', cls: o.cls, clsN: C[0], src: o.src, b: d, why: why, lev: o.lev, kind: p.kind };
     });
   };
 
@@ -25540,15 +25590,45 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
     var dp = list.length ? E.depot(ev, list) : [];
     h += '<h4 class="ta-sub">Bezug zu deinem Depot</h4>';
     if (!dp.length) h += '<p class="ep-t">Noch kein Depot hinterlegt – oben stehen die allgemeinen Marktszenarien. <a href="#money">Depot unter Money eintragen</a>, dann zeigt die Karte, welche deiner Positionen besonders betroffen wären.</p>';
-    else {
-      var hit = dp.filter(function (x) { return x.b[0] || x.b[1]; }).length;
-      h += '<p class="ep-t">' + hit + ' von ' + dp.length + ' Positionen reagieren auf diesen Termin typischerweise stärker. Pfeile: ' + e(K.B[0].n) + ' | ' + e(K.B[1].n) + '.</p>' +
-        '<ul class="ep-dep">' + dp.map(function (x) {
-          return '<li><span class="ep-ar">' + arrow(x.b[0]) + arrow(x.b[1]) + '</span><span class="ep-n"><b>' + e(x.name) + '</b> <small>' + e(x.clsN) + (x.lev ? ' · Hebel' : '') + '</small><small class="ep-why">' + e(x.why) + ' <i>(Einordnung: ' + e(x.src) + ')</i></small></span></li>';
-        }).join('') + '</ul>';
-    }
+    else h += E.depotHtml(K, dp);
     return h + '<p class="ta-note">Typische Marktreaktionen als analytische Einordnung – keine Prognose und keine Anlageberatung. Am Termin selbst bewegen sich die Kurse oft sprunghaft; Spreads können sich weiten.</p></div>';
   };
+  /* Cluster: Positionen je Klasse, Hebelprodukte eigen (mit Basiswert); Richtung je Cluster = überwiegende Richtung seiner Positionen */
+  E.clusters = function (dp) {
+    var by = {}, order = [];
+    dp.forEach(function (x) {
+      var k = x.lev ? 'hebel' : x.cls;
+      if (!by[k]) { by[k] = { k: k, n: k === 'hebel' ? 'Hebelprodukte' : x.clsN, items: [] }; order.push(k); }
+      by[k].items.push(x);
+    });
+    return order.map(function (k) {
+      var c = by[k], sum = [0, 0];
+      c.items.forEach(function (x) { sum[0] += x.b[0]; sum[1] += x.b[1]; });
+      c.b = [Math.sign(sum[0]), Math.sign(sum[1])];
+      return c;
+    }).sort(function (x, y) { return y.items.length - x.items.length; });
+  };
+  E.depotHtml = function (K, dp) {
+    var cl = E.clusters(dp), hit = dp.filter(function (x) { return x.b[0] || x.b[1]; }).length;
+    var row = function (j) {
+      var win = cl.filter(function (c) { return c.b[j] > 0; }), los = cl.filter(function (c) { return c.b[j] < 0; });
+      var nm = function (l) { return l.length ? l.map(function (c) { return e(c.n) + ' (' + c.items.length + ')'; }).join(', ') : '–'; };
+      return '<tr><th>' + e(K.B[j].n) + '</th><td class="is-up">▲ ' + nm(win) + '</td><td class="is-down">▼ ' + nm(los) + '</td></tr>';
+    };
+    var chip = function (x) {
+      var lab = x.lev ? x.name.split(' ')[0] + ' → ' + (x.u || x.t || '?') : (x.t || x.name);
+      return '<span class="ep-chip" title="' + e(x.name + ' – ' + x.why) + '">' + arrow(x.b[0]) + arrow(x.b[1]) + ' ' + e(lab) + '</span>';
+    };
+    return '<p class="ep-t">' + hit + ' von ' + dp.length + ' Positionen reagieren auf diesen Termin typischerweise stärker. Pfeile: ' + e(K.B[0].n) + ' | ' + e(K.B[1].n) + '.</p>' +
+      '<table class="ep-mx"><thead><tr><th>Szenario</th><th>Gewinner im Depot</th><th>Verlierer im Depot</th></tr></thead><tbody>' + row(0) + row(1) + '</tbody></table>' +
+      cl.map(function (c) {
+        var why = c.k === 'hebel' ? 'Hebelprodukte bewegen sich wie ihr Basiswert, nur stärker' : E.CLS[c.k][1];
+        return '<details class="fold is-rows ep-cl"><summary><span class="ep-ar">' + arrow(c.b[0]) + arrow(c.b[1]) + '</span> <b>' + e(c.n) + '</b> <small>' + c.items.length + (c.items.length === 1 ? ' Position' : ' Positionen') + '</small></summary>' +
+          '<div class="fold-pad"><p class="ep-why">' + e(why) + '</p><div class="ep-chips2">' + c.items.map(chip).join('') + '</div>' +
+          '<ul class="ep-dep">' + c.items.map(function (x) { return '<li><span class="ep-n"><b>' + e(x.lev ? x.name + ' (Basiswert ' + (x.u || x.t) + ')' : x.name) + '</b><small class="ep-why">' + e(x.why) + ' <i>(Einordnung: ' + e(x.src) + ')</i></small></span></li>'; }).join('') + '</ul></div></details>';
+      }).join('');
+  };
+  E.arrow = arrow;
   E.select = function (k) { if (E.kind(k)) cur = k; };
   E.bind = function () {
     if (BC.app && BC.app.registerActs) BC.app.registerActs({
@@ -25561,6 +25641,98 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
   };
   function A() { return BC.api; }
   E.cal = null;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* ===== 31-earn-prep.js ===== */
+/* Börsen-Cockpit – Quartalszahlen-Szenarien & Makro-Verknüpfung auf der Seite eines Werts (Reiter „Unternehmen“)
+   Daten, die die Seite ohnehin lädt: nächster Termin und Schätzungen (A.earningsNext), Überraschungen der letzten Quartale
+   (A.earningsHistory), frühere Termine mit Uhrzeit (A.earningsPast, einmal am Tag) und die Tageskerzen der Technik für die echte
+   Kursreaktion; Makro aus dem Wirtschaftskalender (wie Termin-Szenarien, 30-event-prep); Depot für den Mitzieh-Effekt.
+   Typische Spanne: Median der früheren Reaktionen, sonst aus der Tagesspanne geschätzt. Einordnung, keine Prognose. */
+(function (root) {
+  'use strict';
+  var BC = root.BC = root.BC || {};
+  var U = BC.util;
+  var Q = BC.earnPrep = {};
+  function e(s) { return U.esc(s); }
+  function nf(v, d) { return U.num(v, d == null ? 1 : d); }
+  function pc(v, d) { return (v > 0 ? '+' : (v < 0 ? '−' : '')) + nf(Math.abs(v), d) + ' %'; }
+  var DAY = 86400000;
+  function ymd(t) { return U.ymd(t); }
+
+  /* Kursreaktion früherer Zahlen aus Tagesschlüssen: vor Börse = Schluss am Tag gegen Vortag, nach Börse = nächster Tag gegen den Tag */
+  Q.reactions = function (past, bars) {
+    var b = (bars || []).filter(function (x) { return x && x.c > 0 && !x.live; }), idx = {};
+    b.forEach(function (x, i) { idx[ymd(x.t)] = i; });
+    return (past || []).map(function (p) {
+      var i = idx[p.date];
+      if (i == null) return null;
+      var amc = String(p.hour || '').toLowerCase() === 'amc', i0 = amc ? i : i - 1, i1 = amc ? i + 1 : i;
+      if (i0 < 0 || i1 >= b.length) return null;
+      return { date: p.date, hour: p.hour || '', move: (b[i1].c / b[i0].c - 1) * 100, eps: p.epsActual, est: p.epsEstimate };
+    }).filter(Boolean);
+  };
+  /* Typische Bewegung am Zahlen-Tag */
+  Q.typical = function (re, atrPct) {
+    var m = (re || []).map(function (r) { return Math.abs(r.move); }).sort(function (a, b) { return a - b; });
+    if (m.length >= 2) return { m: m.length % 2 ? m[(m.length - 1) / 2] : (m[m.length / 2 - 1] + m[m.length / 2]) / 2, n: m.length, src: 'Median der letzten ' + m.length + ' Reaktionen' };
+    if (atrPct > 0) return { m: Math.max(1, atrPct * 2.5), n: 0, src: 'geschätzt aus der Tagesspanne (rund 2,5-fach)' };
+    return { m: 6, n: 0, src: 'allgemeiner Richtwert' };
+  };
+  Q.SCEN = [
+    { k: 'beat', n: 'Beat & Raise (Positiv-Überraschung)', d: 'Gewinn und Umsatz über der Schätzung, Ausblick angehoben', lo: 0.6, hi: 1.4, dir: 1 },
+    { k: 'line', n: 'Wie erwartet (In-Line)', d: 'Zahlen nahe der Schätzung, Ausblick bestätigt – oft entscheidet der Ton der Telefonkonferenz', lo: -0.5, hi: 0.5, dir: 0 },
+    { k: 'miss', n: 'Miss / Vorsichtiger Ausblick (Negativ-Überraschung)', d: 'Schätzung verfehlt oder Ausblick gesenkt', lo: -1.4, hi: -0.6, dir: -1 }
+  ];
+  /* Mitzieh-Effekt im Depot: Hebel auf denselben Wert = direkt und stärker; gleiche Klasse = zieht oft mit; Rest kaum */
+  Q.spill = function (t, cls, list) {
+    var EP = BC.eventPrep;
+    return (list || []).filter(function (p) { return p.kind !== 'cash'; }).map(function (p) {
+      var o = EP.classify(p, null), same = o.t === t;
+      if (same && !o.lev) return null;   /* der Wert selbst */
+      var lvl = same ? 2 : (o.cls === cls && cls !== 'misc' ? 1 : 0);
+      return { name: o.name, t: o.t, lev: o.lev, lvl: lvl, why: same ? 'Hebelprodukt auf ' + t + ' – folgt direkt und stärker' : (lvl ? 'gleiche Gruppe (' + EP.CLS[o.cls][0] + ') – zieht oft mit' : 'kaum Zusammenhang') };
+    }).filter(Boolean).sort(function (a, b) { return b.lvl - a.lvl; });
+  };
+  /* Makro-Termine der nächsten 14 Tage mit der Wirkung auf genau diesen Wert und der Lage zum Zahlen-Termin */
+  Q.macro = function (cal, now, cls, usd, earnTs) {
+    var EP = BC.eventPrep;
+    return EP.events(cal, now).filter(function (ev) { return ev.src === 'kalender' && !ev.done; }).map(function (ev) {
+      var fx = EP.FX[ev.K.fx][cls] || [0, 0], before = earnTs != null && ev.ts < earnTs, near = earnTs != null && Math.abs(ev.ts - earnTs) <= 3 * DAY;
+      return { ev: ev, b: fx, before: before, near: near, usd: usd && (ev.k === 'fed' || ev.k === 'ecb'),
+        txt: (before ? 'vor den Zahlen – setzt die Stimmung, mit der die Zahlen aufgenommen werden' : (earnTs != null ? 'nach den Zahlen – kann die Reaktion verstärken oder abbremsen' : 'ohne festen Zahlen-Termin')) + (near ? '; liegt dicht am Termin' : '') };
+    });
+  };
+  Q.html = function (o) {
+    var EP = BC.eventPrep, now = o.now || Date.now(), sym = o.sym, nx = o.next, P = o.px || function (v) { return nf(v, 2); };
+    var me = EP.classify({ kind: 'stock', u: sym.id, name: sym.n || sym.t }, null), cls = me.cls, C = EP.CLS[cls];
+    var re = Q.reactions(o.past, o.bars), ty = Q.typical(re, o.atrPct), m = ty.m, h = '';
+    var ets = nx && nx.date ? Date.parse(nx.date + 'T12:00:00Z') : null, days = ets != null ? Math.max(0, Math.round((ets - now) / DAY)) : null;
+    var hr = nx ? String(nx.hour || '').toLowerCase() : '', hrN = hr === 'bmo' ? 'vor Börsenbeginn' : (hr === 'amc' ? 'nach Börsenschluss' : 'Uhrzeit offen');
+    h += '<p class="ep-when">' + (nx ? '<b>Nächste Zahlen ' + (days === 0 ? 'heute' : (days === 1 ? 'morgen' : 'in ' + days + ' Tagen')) + '</b> · ' + e(U.dateTime(ets).split(',')[0]) + ' · ' + e(hrN) : '<b>Kein Termin für die Zahlen bekannt</b> · die Szenarien gelten allgemein') + '</p>';
+    if (nx) h += '<p class="ep-fc">' + (U.ok(nx.epsEstimate) ? 'Gewinn je Aktie (Schätzung) <b>' + e(nf(nx.epsEstimate, 2)) + ' $</b>' : '') + (U.ok(nx.revenueEstimate) ? (U.ok(nx.epsEstimate) ? ' · ' : '') + 'Umsatz (Schätzung) <b>' + e(U.compact(nx.revenueEstimate)) + ' $</b>' : '') + '</p>';
+    var hs = (o.hist || []).filter(function (x) { return U.ok(x.actual) && U.ok(x.estimate); });
+    if (hs.length) h += '<p class="ep-watch"><span class="ta-l">Frühere Überraschungen</span> ' + hs.filter(function (x) { return x.actual >= x.estimate; }).length + ' von ' + hs.length + ' Quartalen über der Schätzung' +
+      (hs.some(function (x) { return U.ok(x.surprisePercent); }) ? ' (' + hs.slice(0, 4).map(function (x) { return pc(x.surprisePercent, 0); }).join(', ') + ')' : '') + '</p>';
+    if (re.length) h += '<p class="ep-watch"><span class="ta-l">Kursreaktion früher</span> ' + re.slice(0, 4).map(function (r) { return '<span class="is-' + U.dir(r.move) + '">' + e(pc(r.move)) + '</span> <small>(' + e(r.date.slice(5).split('-').reverse().join('.')) + ')</small>'; }).join(' · ') + '</p>';
+    h += '<p class="ep-t">Typische Bewegung am Zahlen-Tag: <b>±' + e(nf(m)) + ' %</b> <small>(' + e(ty.src) + ')</small>. ' + e(sym.t) + ' gilt als <b>' + e(C[0]) + '</b> – ' + e(C[1]) + '.</p>';
+    var sp = Q.spill(sym.t, cls, o.positions);
+    h += '<div class="ep-b eq-b">' + Q.SCEN.map(function (s) {
+      var lo = s.lo * m, hi = s.hi * m, dep = sp.filter(function (x) { return x.lvl > 0; });
+      return '<div class="ep-bc eq-' + s.k + '"><b>' + e(s.n) + '</b><p>' + e(s.d) + '</p><p class="eq-mv">Typische Reaktion: <b class="is-' + (s.dir > 0 ? 'up' : (s.dir < 0 ? 'down' : 'flat')) + '">' + e(pc(lo)) + ' bis ' + e(pc(hi)) + '</b></p>' +
+        (dep.length ? '<p class="eq-sp">Im Depot: ' + dep.map(function (x) { return (s.dir ? EP.arrow(s.dir) + (x.lvl > 1 ? EP.arrow(s.dir) : '') : EP.arrow(0)) + ' ' + e(x.lev ? x.name + ' (' + x.t + ')' : x.name); }).join(', ') + '</p>' : '') + '</div>';
+    }).join('') + '</div>';
+    if (sp.length) h += '<p class="ep-why">Mitzieh-Effekt: ' + sp.filter(function (x) { return x.lvl > 0; }).map(function (x) { return e(x.name) + ' – ' + e(x.why); }).join(' · ') + (sp.some(function (x) { return x.lvl > 0; }) ? '' : 'keine Position mit engem Zusammenhang im Depot') + '.</p>';
+    else h += '<p class="ep-why">Kein Depot hinterlegt – <a href="#money">unter Money eintragen</a>, dann zeigt die Karte, welche Positionen mitziehen.</p>';
+    var mk = Q.macro(o.cal, now, cls, me.usd, ets);
+    h += '<h4 class="ta-sub">Makro-Kontext (nächste 14 Tage)</h4>';
+    h += mk.length ? '<ul class="ep-dep eq-mk">' + mk.map(function (x) {
+      var K = x.ev.K, d = Math.max(0, Math.round((x.ev.ts - now) / DAY));
+      return '<li><span class="ep-ar">' + EP.arrow(x.b[0]) + EP.arrow(x.b[1]) + '</span><span class="ep-n"><b>' + e(K.n) + '</b> <small>' + (d === 0 ? 'heute' : 'in ' + d + (d === 1 ? ' Tag' : ' Tagen')) + ' · ' + e(K.B[0].n) + ' | ' + e(K.B[1].n) + '</small><small class="ep-why">' + e(x.txt) + (x.usd ? '; in Dollar notiert – der Wechselkurs wirkt mit' : '') + '</small></span></li>';
+    }).join('') + '</ul><p class="ep-why">Zeigt ein Makro-Termin in dieselbe Richtung wie die Zahlen (z. B. Beat und kühlere Inflation), verstärkt er die Reaktion meist; in die Gegenrichtung bremst er sie.</p>'
+      : '<p class="ep-t">Keine wichtigen Makro-Termine im Kalender dieser Woche. Vorlagen und Erklärungen stehen unter Märkte → Makro.</p>';
+    return h + '<p class="ta-note">Typische Reaktionen als Einordnung – keine Prognose und keine Anlageberatung. Am Zahlen-Tag sind Kurslücken über den Stop hinaus möglich.</p>';
+  };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 BC.BUILD = "29.11.2026";
