@@ -1612,6 +1612,31 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
 /* schmale Bildschirme: nur der aktive Knopf, Antippen schaltet um – die Kopfzeile bleibt in der Breite */
 @media (max-width:520px){.mode-sw button:not(.is-on){display:none} .mode-sw button.is-on::after{content:" ⇄";opacity:.8}}
 .top-in{min-width:0}
+/* Anfänger: Kurz erklärt je Bereich, Gesamteindruck, Chance/Risiko-Bild */
+.ez-intro{max-width:760px;margin:12px auto -4px;padding:10px 14px;border-radius:14px;background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--accent)}
+.ez-intro[hidden]{display:none} @media (max-width:791px){.ez-intro{margin:12px 16px -4px}}
+.ez-i-h{margin:0;font-weight:700;font-size:14px} .ez-i-t{margin:2px 0 0;font-size:13.5px;line-height:1.45;color:var(--muted)}
+.ez-amp{display:flex;gap:12px;align-items:flex-start;padding:14px;border-radius:16px;background:var(--surface);border:1px solid var(--line)}
+.ez-dot{flex:none;width:16px;height:16px;margin-top:4px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px rgba(255,255,255,.06)}
+.ez-amp.is-up .ez-dot{background:var(--up)} .ez-amp.is-down .ez-dot{background:var(--down)} .ez-amp .ez-v{font-size:20px}
+.ez-lad{padding:12px 14px;border-radius:14px;background:var(--surface);border:1px solid var(--line)}
+.ez-bar{position:relative;height:14px;margin:10px 0 8px;border-radius:7px;background:var(--surface-2)}
+.ez-bar i{position:absolute;top:0;bottom:0;border-radius:7px} .ez-bar i.is-r{background:var(--down);opacity:.75} .ez-bar i.is-c{background:var(--up);opacity:.8}
+.ez-bar b{position:absolute;top:-5px;width:3px;height:24px;margin-left:-1.5px;border-radius:2px;background:var(--text)}
+.ez-leg{display:flex;flex-wrap:wrap;gap:4px 12px;margin:0;font-size:12.5px;color:var(--muted)} .ez-leg .is-r{color:var(--down)} .ez-leg .is-c{color:var(--up)}
+[data-mode="easy"] .ux-tips{margin:4px 0 0}
+/* Kopfzeile auf dem iPhone nicht quetschen: Titel hat Vorrang, Börsen-Status nur als farbiger Punkt, Ansicht mit Kurznamen */
+.m-s{display:none}
+@media (max-width:520px){
+  .top-in{gap:6px;padding-right:6px}
+  #topPill{width:22px;height:22px;padding:0;justify-content:center;font-size:0;gap:0;flex:none}
+  #topPill::before{width:9px;height:9px}
+  .mode-sw button{padding:0 7px;font-size:11px} .mode-sw .m-l{display:none} .mode-sw .m-s{display:inline}
+  .mode-sw button.is-on::after{content:" ⇄";font-size:10px}
+  .top-acts .icon-btn,.top-acts button{min-width:36px}
+  .top-title{font-size:24px}
+}
+@media (max-width:360px){ .top-title{font-size:21px} .mode-sw button{padding:0 5px} }
 
 </style>
 </head>
@@ -1622,10 +1647,11 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
     <span class="top-lead" id="topLead"></span>
     <h1 class="top-title" id="topTitle">Börsen-Cockpit</h1>
     <span class="pill" id="topPill" hidden></span>
-    <span class="mode-sw" id="topMode" role="group" aria-label="Ansicht"><button type="button" data-act="mode-set" data-v="easy" aria-pressed="false">Anfänger</button><button type="button" data-act="mode-set" data-v="pro" aria-pressed="true" class="is-on">Profi</button></span>
+    <span class="mode-sw" id="topMode" role="group" aria-label="Ansicht"><button type="button" data-act="mode-set" data-v="easy" aria-pressed="false" aria-label="Anfänger"><span class="m-l">Anfänger</span><span class="m-s">Einfach</span></button><button type="button" data-act="mode-set" data-v="pro" aria-pressed="true" class="is-on" aria-label="Profi"><span class="m-l">Profi</span><span class="m-s">Profi</span></button><button type="button" data-act="mode-set" data-v="day" aria-pressed="false" aria-label="Daytrading"><span class="m-l">Daytrading</span><span class="m-s">Day</span></button></span>
     <span class="top-acts" id="topActs"></span>
   </div>
 </header>
+<div class="ez-intro" id="ezIntro" role="note" hidden></div>
 <main class="view" id="view" tabindex="-1">
   <noscript><p class="notice">Das Börsen-Cockpit braucht JavaScript. Bitte in den Safari-Einstellungen einschalten.</p></noscript>
 </main>
@@ -8007,9 +8033,10 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
         '<text class="ch-ylab is-sub" x="' + (W - 2) + '" y="' + (rTop + 10) + '">RSI</text>';
     }
     /* Zeitachse: vier bis fünf Marken, ohne doppelte Beschriftung */
-    var marks = Math.max(3, Math.min(5, Math.floor(plotW / 80))), seen = {}, axY = H - 5;
+    var marks = Math.max(3, Math.min(5, Math.floor(plotW / 80))), seen = {}, axY = H - 5, multiDay = range === '1d' && n > 1 && bars[n - 1].t - bars[0].t > 20 * 3600000;
     for (k = 0; k < marks; k++) {
-      var idx = Math.round((n - 1) * (k + 0.5) / marks), lab = C.timeLabel(bars[idx].t, range);
+      /* Tageschart über mehr als einen Kalendertag (Vor-/Nachbörse, Nachthandel): Wochentag dazu, damit die Uhrzeiten eindeutig sind */
+      var idx = Math.round((n - 1) * (k + 0.5) / marks), lab = multiDay ? U.weekdayClock(bars[idx].t) : C.timeLabel(bars[idx].t, range);
       if (seen[lab]) continue;
       seen[lab] = 1;
       s += '<text class="ch-xlab" x="' + xs[idx].toFixed(1) + '" y="' + axY + '">' + e(lab) + '</text>';
@@ -13513,8 +13540,29 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
     return t === 'light' ? 'light' : 'dark';
   };
   /* Ansicht Anfänger / Profi: Zustand im State, Kennung am Dokument (data-mode) für CSS und Ansichten */
-  APP.mode = function () { return BC.state && BC.state.mode === 'easy' ? 'easy' : 'pro'; };
+  APP.MODES = ['easy', 'pro', 'day'];
+  APP.mode = function () { var m = BC.state && BC.state.mode; return APP.MODES.indexOf(m) >= 0 ? m : 'pro'; };
   APP.easy = function () { return APP.mode() === 'easy'; };
+  APP.day = function () { return APP.mode() === 'day'; };
+  /* Kurz erklärt (Anfänger): ein Satz je Bereich über der Ansicht – nur Darstellung, jede Funktion bleibt */
+  APP.INTRO = {
+    money: ['Dein Depot', 'Hier siehst du, was deine Aktien zusammen wert sind und ob du im Plus (grün) oder im Minus (rot) bist. Tippe eine Position an, um mehr zu sehen.'],
+    watchlist: ['Deine Merkliste', 'Aktien, die du beobachtest. Grüne Zahl = heute gestiegen, rote = gefallen. Tippe eine Aktie an – unter „Einfach erklärt“ steht alles in Klartext.'],
+    maerkte: ['Wie läuft die Börse?', 'Die großen Indizes zeigen die Stimmung im Gesamtmarkt. Steigen fast alle, ist die Stimmung gut; fallen fast alle, ist Vorsicht angesagt.'],
+    makro: ['Wichtige Termine', 'Zinsentscheide, Inflation oder Arbeitsmarkt bewegen oft den ganzen Markt. Die Karte erklärt, was bei einer Überraschung passieren kann.'],
+    zahlen: ['Quartalszahlen', 'Firmen berichten alle drei Monate, wie es läuft. An diesen Tagen schwanken Aktien oft stark – nach oben wie nach unten.'],
+    scanner: ['Vorauswahl', 'Die App durchsucht große Aktien nach einem klaren Aufwärtstrend. Das ist eine Liste zum Anschauen – keine Kaufempfehlung.'],
+    news: ['Nachrichten', 'Aktuelle Meldungen zu deinen Werten und zum Markt. Wichtiges steht oben.'],
+    mehr: ['Einstellungen und Hilfe', 'Für den Einstieg musst du hier nichts ändern. Unter „Einführung ansehen“ erklärt die App sich in vier Schritten.'],
+    aktie: ['So liest du diese Seite', 'Oben stehen Kurs und Tagesbewegung. Unter „Einfach erklärt“ findest du die fünf wichtigsten Punkte in Klartext: Richtung, Bereich, Absicherung, Ziel und Fazit.']
+  };
+  APP.drawIntro = function () {
+    var el = document.getElementById('ezIntro');
+    if (!el) return;
+    var r = cur && cur.route, k = r ? r.name : '', it = APP.easy() ? APP.INTRO[k] : null;
+    el.hidden = !it;
+    el.innerHTML = it ? '<p class="ez-i-h">' + BC.util.esc(it[0]) + '</p><p class="ez-i-t">' + BC.util.esc(it[1]) + '</p>' : '';
+  };
   APP.applyMode = function () {
     var m = APP.mode(), sw = document.getElementById('topMode');
     document.documentElement.setAttribute('data-mode', m);
@@ -13522,7 +13570,7 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
     if (sw) [].forEach.call(sw.querySelectorAll('button'), function (b) {
       var on = b.getAttribute('data-v') === m;
       b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on));
-      if (on) b.setAttribute('data-next', m === 'easy' ? 'pro' : 'easy'); else b.removeAttribute('data-next');
+      if (on) b.setAttribute('data-next', APP.MODES[(APP.MODES.indexOf(m) + 1) % APP.MODES.length]); else b.removeAttribute('data-next');
     });
   };
   APP.applyTheme = function () {
@@ -13541,6 +13589,7 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
     var st = BC.hours.status(Date.now());
     el.className = 'pill is-' + st.state;
     el.textContent = PILL[st.state] || '';
+    el.title = el.textContent;
     el.hidden = false;
   }
 
@@ -13552,6 +13601,7 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
     document.getElementById('topLead').innerHTML = v.back
       ? '<button type="button" class="icon-btn" data-act="nav-back" aria-label="Zurück">' + UI.icon('back') + '</button>' : '';
     document.getElementById('topActs').innerHTML = v.actions ? v.actions(cur.route.arg) : '';
+    APP.drawIntro();
     document.title = (t && t !== 'Money' ? t + ' · ' : '') + 'Börsen-Cockpit';
     drawPill();
   };
@@ -13751,14 +13801,15 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
     APP.applyMode();
     APP.registerActs({
       'mode-set': function (btn) {
-        var v = btn.getAttribute('data-v') === 'easy' ? 'easy' : 'pro';
+        var v = APP.MODES.indexOf(btn.getAttribute('data-v')) >= 0 ? btn.getAttribute('data-v') : 'pro';
         if (APP.mode() === v && btn.getAttribute('data-next')) v = btn.getAttribute('data-next');
         if (APP.mode() === v) return;
         BC.state.mode = v;
         BC.save();
         APP.applyMode();
         render(0);
-        BC.ui.toast(v === 'easy' ? 'Anfänger-Ansicht: ruhiger Überblick, die wichtigsten Punkte in Klartext.' : 'Profi-Ansicht: alle Werkzeuge und Details.');
+        APP.drawIntro();
+        BC.ui.toast(v === 'easy' ? 'Anfänger: ruhiger Überblick, alles in Klartext.' : (v === 'day' ? 'Daytrading: Tages-Setups und Chart zuerst, alle Werkzeuge bleiben.' : 'Profi: alle Werkzeuge und die ganze Chart-Technik.'));
       }
     });
     stack = [{ h: root.location.hash || APP.HOME, y: 0 }];
@@ -17197,6 +17248,9 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
     var extQ = q.ses === 'pre' || q.ses === 'post';
     /* Regulärer Kurs eines neuen Handelstags: Der Chart lädt beim nächsten Durchgang neu, statt den Vortag zu verlängern */
     if (!isCrypto() && !extQ && BC.hours.nyDay(q.t) !== BC.hours.nyDay(b.t)) return;
+    /* Kurs aus Vor-/Nachbörse oder Nachthandel nur anhängen, wenn er an die Linie anschließt (höchstens drei Stunden Lücke) –
+       sonst entstünde z. B. übers Wochenende ein senkrechter Sprung ans Linienende; der Kurs steht oben über dem Chart */
+    if (!isCrypto() && extQ && q.t - b.t > 3 * 3600000) return;
     if (!addPoint(d, q.t, q.p)) return;
     if (Date.now() - chart.at > 4000) drawChart();
   }
@@ -17764,7 +17818,18 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
     var P = tpx(), dd = BC.struct.deep(a, dOpt('prim')), su = dd.su, pl = su && su.plan, sc = dd.sc, main = sc ? sc.list.filter(function (x) { return x.k === sc.main; })[0] : null;
     var v = BC.struct.verdict(a, dd, mtfRows(), P), pt = preTrade(), up = a.tone === 'bull', dn = a.tone === 'bear';
     var card = function (n, k, val, txt, tone) { return '<div class="ez-card is-' + (tone || 'flat') + '"><span class="ez-n">' + n + '</span><div><p class="ez-k">' + e(k) + '</p><p class="ez-v">' + val + '</p><p class="ez-t">' + e(txt) + '</p></div></div>'; };
-    var h = '<div class="ez">';
+    var h = '<div class="ez">', bv = a.buy ? a.buy.v : 50, amp = bv >= 60 ? 'up' : (bv <= 40 ? 'down' : 'flat');
+    /* Gesamteindruck in drei Stufen, ohne Fachwörter */
+    h += '<div class="ez-amp is-' + amp + '"><span class="ez-dot" aria-hidden="true"></span><div><p class="ez-k">Gesamteindruck</p><p class="ez-v">' + (amp === 'up' ? 'Eher positiv' : (amp === 'down' ? 'Eher vorsichtig' : 'Gemischt')) + ' <small>' + bv + ' von 100</small></p><p class="ez-t">' +
+      e(amp === 'up' ? 'Die meisten Signale sprechen gerade für die Aktie. Das heißt nicht, dass sie sicher steigt.' : (amp === 'down' ? 'Gerade überwiegen die Warnzeichen. Ein Kauf wäre jetzt gegen den Trend.' : 'Es gibt Argumente dafür und dagegen – in Ruhe beobachten ist eine gute Wahl.')) + '</p></div></div>';
+    /* Bild statt Zahlen: Risiko (rot) bis zum Stopp, Chance (grün) bis zum Ziel, Strich = Kurs jetzt */
+    if (pl && U.ok(pl.entry) && U.ok(pl.stop) && U.ok(pl.t1) && a.p > 0) {
+      var vs = [pl.stop, pl.entry, pl.t1, a.p], lo = Math.min.apply(null, vs), hi = Math.max.apply(null, vs), pad = (hi - lo) * 0.06 || 1, X = function (v) { return ((v - lo + pad) / (hi - lo + 2 * pad) * 100).toFixed(1); };
+      var rL = Math.min(X(pl.stop), X(pl.entry)), rW = Math.abs(X(pl.entry) - X(pl.stop)), cL = Math.min(X(pl.entry), X(pl.t1)), cW = Math.abs(X(pl.t1) - X(pl.entry));
+      h += '<div class="ez-lad" role="img" aria-label="Risiko bis zum Stopp ' + U.num(Math.abs(pl.stop / pl.entry - 1) * 100, 1) + ' Prozent, Chance bis zum Ziel ' + U.num(Math.abs(pl.t1 / pl.entry - 1) * 100, 1) + ' Prozent">' +
+        '<p class="ez-k">Chance und Risiko auf einen Blick</p><div class="ez-bar"><i class="is-r" style="left:' + rL + '%;width:' + rW + '%"></i><i class="is-c" style="left:' + cL + '%;width:' + cW + '%"></i><b style="left:' + X(a.p) + '%"></b></div>' +
+        '<p class="ez-leg"><span class="is-r">■ Risiko bis Stopp ' + U.num(Math.abs(pl.stop / pl.entry - 1) * 100, 1) + ' %</span><span class="is-c">■ Chance bis Ziel ' + U.num(Math.abs(pl.t1 / pl.entry - 1) * 100, 1) + ' %</span><span>| Kurs jetzt</span></p></div>';
+    }
     h += card(1, 'Trend / Richtung', e(up ? 'Aufwärts' : (dn ? 'Abwärts' : 'Seitwärts')) + (a.phaseInfo ? ' <small>' + e(a.phaseInfo.n) + '</small>' : ''),
       up ? 'Der Kurs macht höhere Hochs und Tiefs und liegt über seinen wichtigen Durchschnitten – der Wind kommt von hinten.' : (dn ? 'Der Kurs macht tiefere Hochs und Tiefs – gegen einen fallenden Trend zu kaufen ist riskant.' : 'Keine klare Richtung: Der Kurs pendelt, Ausbrüche aus der Spanne entscheiden.'), up ? 'up' : (dn ? 'down' : 'flat'));
     if (pl && U.ok(pl.entry) && U.ok(pl.stop)) {
@@ -17782,6 +17847,7 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
     }
     var risk = main && main.inval && U.ok(main.inval.v) ? 'Kippt, wenn der Kurs per Tagesschluss ' + (main.k === 'bear' ? 'über ' : 'unter ') + P(main.inval.v).replace(/<[^>]+>/g, '') + ' schließt.' : (dn ? 'Haupt-Risiko: Der Abwärtstrend setzt sich fort.' : 'Haupt-Risiko: Der Gesamtmarkt dreht und reißt den Wert mit.');
     h += card(5, 'Kurzes Fazit & Haupt-Risiko', e(v.head || a.label), (v.txt ? String(v.txt).replace(/<[^>]+>/g, '').split('. ')[0] + '. ' : '') + risk + (pt.lvl >= 1 ? ' ' + pt.head + '.' : ''), up ? 'up' : (dn ? 'down' : 'flat'));
+    if (BC.ux) h += BC.ux.tipRow(['aktie', 'trend', 'zone', 'stopp', 'crv']);
     return h + '</div><p class="ta-note">Einfache Einordnung aus der Charttechnik – keine Anlageberatung. Alle Details, Szenarien und Werkzeuge: <button type="button" class="text-link" data-act="mode-set" data-v="pro">Profi-Ansicht</button>.</p>';
   }
   /* „Was das zusammen bedeutet“: ein Satz aus Kaufwertung, Trendlage, Zeitebenen, Hauptszenario (mit gelernter Weg-Aufteilung), Setup und Terminen */
@@ -19798,13 +19864,20 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
 
   /* ---------- Die Reiter: eine Leiste, waagrecht wischbar ---------- */
   function navKey() { return tab === 'facts' ? sub : tab; }
+  /* Reihenfolge und Namen je Ansicht (nur Darstellung): Anfänger – Einfach erklärt gleich nach dem Überblick, ohne Daytrading;
+     Daytrading – der Daytrading-Reiter gleich nach dem Überblick; Profi – wie gewohnt */
+  var NAV_ORDER = { easy: ['overview', 'tech', 'chart', 'nv', 'firm'], day: ['overview', 'trade', 'chart', 'tech', 'nv', 'firm'] };
+  var NAV_NAME = { easy: { tech: 'Einfach erklärt', chart: 'Chart', nv: 'News' } };
   function navList() {
-    var sl = subList().filter(function (x) { return !(x[0] === 'trade' && BC.app.easy && BC.app.easy()); });
-    return TABS.map(function (t) {
+    var md = BC.app.mode ? BC.app.mode() : 'pro', sl = subList().filter(function (x) { return !(x[0] === 'trade' && md === 'easy'); });
+    var list = TABS.map(function (t) {
       if (t[0] === 'overview' || t[0] === 'nv') return t;
       var x = sl.filter(function (y) { return y[0] === t[0]; })[0];
       return x ? [t[0], x[1]] : null;
     }).filter(Boolean);
+    var ord = NAV_ORDER[md], nm = NAV_NAME[md] || {};
+    if (ord) list = ord.map(function (k) { return list.filter(function (t) { return t[0] === k; })[0]; }).filter(Boolean);
+    return list.map(function (t) { return nm[t[0]] ? [t[0], nm[t[0]]] : t; });
   }
   function navHtml() {
     var k = navKey();
@@ -19988,6 +20061,8 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
         ctv.n = 0; ctv.end = -1; ctSel = '';
         /* Ein neuer Wert beginnt im Überblick; als letzter Analyse-Reiter bleibt Chart-Technik, Technik oder Daytrading gemerkt */
         if (sub === 'firm') sub = 'tech';
+        /* Ansicht Daytrading: ein Wert öffnet gleich im Daytrading-Reiter (Aktien) */
+        if (BC.app.day && BC.app.day() && !isCrypto()) { tab = 'facts'; sub = 'trade'; }
       }
       /* Sprung aus dem Scanner: gleich in die Technik oder die Chart-Technik – mit passender Ansicht und dem Setup der Karte */
       if (BC.nextStockTab) {
@@ -25351,6 +25426,11 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
     'pfade': ['Wege und Weg-Aufteilung', 'Ausgewertete Vergangenheit: Wie oft lief der Kurs in vergleichbaren Lagen direkt zum Ziel, wie oft erst über einen Rücksetzer (Umweg), wie oft scheiterte es – mit Fallzahl. Ab 12 Fällen, gedämpft.'],
     'einstiegszone': ['Einstiegszone (gelernt)', 'Bereich, bis zu dem der Kurs in vergleichbaren erfolgreichen Fällen typischerweise noch zurückkam, bevor er das Ziel erreichte.'],
     'gewichtung': ['Gewichtung der Szenarien', 'Eine Einordnung aus vielen Belegen (Struktur, Wellen, Muster, Momentum, Volumen …), keine Eintrittswahrscheinlichkeit.'],
+    'aktie': ['Aktie und Kurs', 'Eine Aktie ist ein kleiner Anteil an einem Unternehmen. Der Kurs ist der Preis, zu dem gerade gehandelt wird – er steigt, wenn mehr Menschen kaufen als verkaufen wollen.'],
+    'trend': ['Trend', 'Die grobe Richtung über Wochen und Monate. Steigen die Hochs und Tiefs, ist der Trend aufwärts – mit dem Trend zu gehen ist meist leichter als dagegen.'],
+    'zone': ['Orientierungs-Zone', 'Ein Preisbereich, in dem ein Kauf aus Sicht der Charttechnik sinnvoller wäre als anderswo. Keine Garantie und kein Kaufbefehl.'],
+    'stopp': ['Stopp (Absicherung)', 'Die Marke, ab der man aussteigt, um Verluste klein zu halten. Viele setzen dafür eine Stop-Loss-Order bei ihrer Bank.'],
+    'crv': ['Chance-Risiko-Verhältnis (CRV)', 'Möglicher Gewinn bis zum Ziel geteilt durch den möglichen Verlust bis zum Stopp. 2 heißt: Die Chance ist doppelt so groß wie das Risiko.'],
     'ziel-w2': ['Ziel der Welle 2', 'Rechnerisches Korrekturziel der Gegenbewegung nach Welle 1 aus üblichen Fibonacci-Verhältnissen.']
   };
   X.tipButton = function (key, label) {
