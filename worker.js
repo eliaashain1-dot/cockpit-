@@ -140,24 +140,36 @@ function gleicheHerkunft(request) {
 // Prüfung des Cloudflare-Access-Tokens (nur für /admin)
 // ---------------------------------------------------------------------------------------------
 
-let schluesselCache = { domain: '', zeit: 0, keys: [] };
-
-function teamDomain(env) {
-  let d = String(env.TEAM_DOMAIN || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
-  if (d && !d.includes('.')) d += '.cloudflareaccess.com';
-  return d;
+// TEAM_DOMAIN darf mehrere Namen enthalten (durch Komma getrennt), z. B. nach einer Umbenennung: „kurswerk, snowy-wind-81c4“
+function teamDomains(env) {
+  return String(env.TEAM_DOMAIN || '')
+    .split(',')
+    .map((t) => t.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, ''))
+    .filter(Boolean)
+    .map((d) => (d.includes('.') ? d : d + '.cloudflareaccess.com'));
 }
 
-async function accessSchluessel(domain, erzwingen) {
+const schluesselCache = new Map();
+
+async function accessSchluessel(quellen, erzwingen) {
   const jetzt = Date.now();
-  if (!erzwingen && schluesselCache.domain === domain && jetzt - schluesselCache.zeit < 60 * 60 * 1000 && schluesselCache.keys.length) {
-    return schluesselCache.keys;
+  let letzterFehler = null;
+  for (const quelle of quellen) {
+    const c = schluesselCache.get(quelle);
+    if (!erzwingen && c && jetzt - c.zeit < 60 * 60 * 1000 && c.keys.length) return c.keys;
+    try {
+      const r = await fetch(`https://${quelle}/cdn-cgi/access/certs`);
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const j = await r.json();
+      const keys = Array.isArray(j.keys) ? j.keys : [];
+      if (!keys.length) throw new Error('keine Schlüssel');
+      schluesselCache.set(quelle, { zeit: jetzt, keys });
+      return keys;
+    } catch (e) {
+      letzterFehler = e;
+    }
   }
-  const r = await fetch(`https://${domain}/cdn-cgi/access/certs`);
-  if (!r.ok) throw new Error('Access-Schlüssel nicht abrufbar (HTTP ' + r.status + ') – stimmt TEAM_DOMAIN?');
-  const j = await r.json();
-  schluesselCache = { domain, zeit: jetzt, keys: Array.isArray(j.keys) ? j.keys : [] };
-  return schluesselCache.keys;
+  throw new Error('Access-Schlüssel nicht abrufbar – stimmt TEAM_DOMAIN? (' + (letzterFehler && letzterFehler.message) + ')');
 }
 
 function b64urlBytes(s) {
@@ -173,7 +185,7 @@ function b64urlJson(s) {
   return JSON.parse(new TextDecoder().decode(b64urlBytes(s)));
 }
 
-async function pruefeAccessToken(token, env) {
+async function pruefeAccessToken(token, env, hostName) {
   if (!token) return null;
   const teile = token.split('.');
   if (teile.length !== 3) return null;
@@ -186,12 +198,17 @@ async function pruefeAccessToken(token, env) {
     return null;
   }
   if (!kopf || kopf.alg !== 'RS256' || !kopf.kid) return null;
-  const domain = teamDomain(env);
-  if (!domain) return null;
-  let keys = await accessSchluessel(domain, false);
+  const domains = teamDomains(env);
+  if (!domains.length) return null;
+  const iss = String(daten.iss || '').replace(/^https:\/\//, '').toLowerCase();
+  if (!domains.includes(iss)) return null;
+  // Schlüssel zuerst beim Aussteller holen, sonst bei den anderen Team-Namen oder direkt auf der eigenen Domain
+  const quellen = [iss, ...domains.filter((d) => d !== iss)];
+  if (hostName) quellen.push(hostName);
+  let keys = await accessSchluessel(quellen, false);
   let jwk = keys.find((k) => k.kid === kopf.kid);
   if (!jwk) {
-    keys = await accessSchluessel(domain, true);
+    keys = await accessSchluessel(quellen, true);
     jwk = keys.find((k) => k.kid === kopf.kid);
   }
   if (!jwk) return null;
@@ -212,7 +229,6 @@ async function pruefeAccessToken(token, env) {
   const jetzt = Math.floor(Date.now() / 1000);
   if (typeof daten.exp !== 'number' || daten.exp < jetzt) return null;
   if (typeof daten.nbf === 'number' && daten.nbf > jetzt + 60) return null;
-  if (daten.iss !== `https://${domain}`) return null;
   if (env.ACCESS_AUD) {
     const aud = Array.isArray(daten.aud) ? daten.aud : [daten.aud];
     if (!aud.includes(env.ACCESS_AUD)) return null;
@@ -230,7 +246,7 @@ function accessTokenAus(request) {
 
 async function istAdmin(request, env) {
   if (!env.ADMIN_EMAIL || !env.TEAM_DOMAIN) return false;
-  const daten = await pruefeAccessToken(accessTokenAus(request), env);
+  const daten = await pruefeAccessToken(accessTokenAus(request), env, new URL(request.url).hostname);
   return !!(daten && daten.email && normEmail(daten.email) === normEmail(env.ADMIN_EMAIL));
 }
 
