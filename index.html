@@ -1593,11 +1593,17 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
 .ep-cl{margin:0 0 6px} .ep-cl summary{display:flex;align-items:center;gap:8px} .ep-cl summary small{color:var(--dim)}
 .ep-chips2{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px} .ep-chip{display:inline-flex;align-items:center;gap:3px;padding:3px 8px;border-radius:9px;background:var(--surface-2);font-size:12px;font-weight:600}
 .eq-mv{font-size:13px} .eq-sp{font-size:12px;color:var(--muted)} .eq-mk{margin-top:4px}
-/* Ansicht Anfänger / Profi */
-.mode-sw{display:inline-flex;flex:none;padding:2px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line)}
-.mode-sw button{min-height:28px;padding:0 8px;border:0;border-radius:8px;background:transparent;color:var(--muted);font:600 11.5px/1 var(--f-body);cursor:pointer}
-.mode-sw button.is-on{background:var(--accent);color:#fff}
-@media (max-width:360px){.mode-sw button{padding:0 6px;font-size:10.5px}}
+/* Ansicht Anfänger / Profi / Daytrading: ein Knopf mit dem ausgeschriebenen Namen, Antippen öffnet die Auswahl */
+.mode-btn{display:inline-flex;align-items:center;gap:3px;flex:none;min-height:30px;padding:0 8px 0 10px;border:1px solid var(--line);border-radius:999px;background:var(--surface-2);color:var(--text);font:650 12px/1 var(--f-body);white-space:nowrap;cursor:pointer}
+.mode-btn .mode-ch{width:12px;height:12px;color:var(--muted)}
+.mode-btn[data-v="easy"]{border-color:color-mix(in srgb,var(--up) 45%,var(--line))} .mode-btn[data-v="day"]{border-color:color-mix(in srgb,var(--accent) 60%,var(--line))}
+.mode-list{display:grid;gap:8px}
+.mode-opt{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--text);text-align:left;font:inherit;cursor:pointer}
+.mode-opt.is-on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--surface))}
+.mode-opt-ic{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:12px;background:var(--surface-2);color:var(--accent)}
+.mode-opt-t{display:grid;gap:3px;flex:1;min-width:0} .mode-opt-t b{font:700 16px/1.2 var(--f-display)} .mode-opt-t small{font-size:13px;line-height:1.4;color:var(--muted)}
+.mode-opt-ok{flex:none;width:22px;color:var(--accent)}
+.mode-note{margin:12px 2px 0;font-size:12.5px;line-height:1.45;color:var(--dim)}
 [data-mode="easy"] #ctInfo details[data-k="se"],[data-mode="easy"] .seg-nav:has([data-act="ct-lvl"]),[data-mode="easy"] .chips:has([data-act="ct-lvl"]){display:none!important}
 .ez{display:grid;gap:10px} .ez-card{display:flex;gap:12px;padding:12px 14px;border-radius:14px;background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--line)}
 .ez-card.is-up{border-left-color:var(--up)} .ez-card.is-down{border-left-color:var(--down)} .ez-card.is-flat{border-left-color:var(--accent)}
@@ -1609,8 +1615,6 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
 .kd-lab{padding:1px 7px;border-radius:8px;background:var(--surface-2);font-size:11.5px;font-weight:700} .kd-hits{margin:4px 0 0;padding-left:16px;font-size:13px;line-height:1.45} .kd-hits small{color:var(--dim)} .kd-none{color:var(--muted)}
 .kd-tag{display:inline-block;padding:0 6px;border-radius:6px;background:var(--surface-2);font-size:11px;font-weight:700;color:var(--accent)}
 .kd-panel .ta-note{margin:8px 16px 12px}
-/* schmale Bildschirme: nur der aktive Knopf, Antippen schaltet um – die Kopfzeile bleibt in der Breite */
-@media (max-width:520px){.mode-sw button:not(.is-on){display:none} .mode-sw button.is-on::after{content:" ⇄";opacity:.8}}
 .top-in{min-width:0}
 /* Anfänger: Kurz erklärt je Bereich, Gesamteindruck, Chance/Risiko-Bild */
 .ez-intro{max-width:760px;margin:12px auto -4px;padding:10px 14px;border-radius:14px;background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--accent)}
@@ -1625,18 +1629,17 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
 .ez-bar b{position:absolute;top:-5px;width:3px;height:24px;margin-left:-1.5px;border-radius:2px;background:var(--text)}
 .ez-leg{display:flex;flex-wrap:wrap;gap:4px 12px;margin:0;font-size:12.5px;color:var(--muted)} .ez-leg .is-r{color:var(--down)} .ez-leg .is-c{color:var(--up)}
 [data-mode="easy"] .ux-tips{margin:4px 0 0}
-/* Kopfzeile auf dem iPhone nicht quetschen: Titel hat Vorrang, Börsen-Status nur als farbiger Punkt, Ansicht mit Kurznamen */
-.m-s{display:none}
+/* Kopfzeile auf dem iPhone nicht quetschen: Titel hat Vorrang, Börsen-Status nur als farbiger Punkt */
 @media (max-width:520px){
   .top-in{gap:6px;padding-right:6px}
   #topPill{width:22px;height:22px;padding:0;justify-content:center;font-size:0;gap:0;flex:none}
   #topPill::before{width:9px;height:9px}
-  .mode-sw button{padding:0 7px;font-size:11px} .mode-sw .m-l{display:none} .mode-sw .m-s{display:inline}
-  .mode-sw button.is-on::after{content:" ⇄";font-size:10px}
+  .mode-btn{padding:0 6px 0 9px;font-size:11.5px}
   .top-acts .icon-btn,.top-acts button{min-width:36px}
   .top-title{font-size:24px}
 }
-@media (max-width:360px){ .top-title{font-size:21px} .mode-sw button{padding:0 5px} }
+@media (max-width:360px){ .top-title{font-size:21px} .mode-btn{padding:0 5px 0 7px;font-size:11px} }
+@media (max-width:340px){ .mode-btn{padding:0 7px} .mode-btn .mode-ch{display:none} .top-acts .icon-btn,.top-acts button{width:34px;min-width:34px} }
 
 </style>
 </head>
@@ -1647,7 +1650,7 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
     <span class="top-lead" id="topLead"></span>
     <h1 class="top-title" id="topTitle">Börsen-Cockpit</h1>
     <span class="pill" id="topPill" hidden></span>
-    <span class="mode-sw" id="topMode" role="group" aria-label="Ansicht"><button type="button" data-act="mode-set" data-v="easy" aria-pressed="false" aria-label="Anfänger"><span class="m-l">Anfänger</span><span class="m-s">Einfach</span></button><button type="button" data-act="mode-set" data-v="pro" aria-pressed="true" class="is-on" aria-label="Profi"><span class="m-l">Profi</span><span class="m-s">Profi</span></button><button type="button" data-act="mode-set" data-v="day" aria-pressed="false" aria-label="Daytrading"><span class="m-l">Daytrading</span><span class="m-s">Day</span></button></span>
+    <button type="button" class="mode-btn" id="topMode" data-act="mode-pick" data-v="pro" aria-haspopup="dialog" aria-label="Ansicht: Profi – antippen zum Wählen"><span class="mode-n">Profi</span><svg class="mode-ch" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <span class="top-acts" id="topActs"></span>
   </div>
 </header>
@@ -4225,12 +4228,13 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
     if (!ext) { ext = U.lsGet('bc.ext', null); if (!ext || typeof ext !== 'object' || Array.isArray(ext)) ext = {}; }
     return ext;
   }
-  A.extAdd = function (id, t, p) {
+  /* src: Token-Quelle des Kurses ('Kraken' oder 'Hyperliquid'), damit der Tageschart nur Kurse seiner eigenen Quelle anhängt */
+  A.extAdd = function (id, t, p, src) {
     if (!id || !(p > 0) || !(t > 0)) return;
     var m = extMap(), l = m[id] || (m[id] = []), last = l[l.length - 1];
     if (last && t < last[0]) return;
-    if (last && Math.floor(t / 60000) === Math.floor(last[0] / 60000)) { last[0] = t; last[1] = p; }
-    else l.push([t, p]);
+    if (last && Math.floor(t / 60000) === Math.floor(last[0] / 60000)) { last[0] = t; last[1] = p; if (src) last[2] = src; else if (last.length > 2) last.length = 2; }
+    else l.push(src ? [t, p, src] : [t, p]);
     if (l.length > 600) l.splice(0, l.length - 600);
     extDirty = true;
   };
@@ -4393,10 +4397,27 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
           }
           var best = ok.length > 1 ? A.tokBetter(ok[0], ok[1]) : ok[0];
           U.cacheSet(key, best);
+          /* Gibt es beide Märkte, führt die Quelle des Charts auch beim Kurs oben (sonst endete die Linie mit einem Sprung) */
+          if (kp && hc) U.cacheSet(TOK_LEAD + t, best.src);
           return best;
         });
       });
     });
+  };
+  /* Führende Token-Quelle eines Tickers ('Kraken', 'Hyperliquid' oder '' = noch nicht bestimmt): die lebendigere, wie im Tageschart.
+     Gilt 15 Minuten; der Tageschart bestimmt sie bei jedem Laden neu. */
+  var TOK_LEAD = 'tok:lead:';
+  A.tokLead = function (t) { return U.cacheGet(TOK_LEAD + t, 15 * 60000) || ''; };
+  /* Der Tageschart zeigt die Token-Linie aus x.src (der führenden Quelle): Kommt der Kurs oben noch von der anderen Quelle,
+     übernimmt er den jüngsten Kurs dieser Linie – Kurs und Linienende stimmen dann überein. true, wenn sich der Kurs änderte. */
+  A.tokAdopt = function (s, x, now) {
+    var q = s && A.q[s.id], t = s ? tk(s) : '', last = x && x.bars ? A.tokLast(x.bars, now) : null;
+    if (!q || !q.x || !q.x.tok || !x || q.x.tok === x.src || !last || A.tokLead(t) !== x.src) return false;
+    if (now - last.t > 30 * 60000 || !(last.t > (q.t || 0)) || !plausible(last.p, q.p, t)) return false;
+    q.x = { p: last.p, t: last.t, tok: x.src };
+    A.extAdd(s.id, last.t, last.p, x.src);
+    BC.bus.emit('ticks', [s.id]);
+    return true;
   };
   /* Letzter gehandelter Token-Kurs: Kerze mit Umsatz, Zeitpunkt höchstens jetzt */
   A.tokLast = function (bars, now) {
@@ -4513,7 +4534,7 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
     var q = A.q[s.id];
     if (!q || !(p > 0) || !(t > (q.t || 0)) || (q.x && q.x.t >= t) || now - t > 3 * 86400000) return false;
     q.x = { p: p, t: t, tok: src };
-    A.extAdd(s.id, t, p);
+    A.extAdd(s.id, t, p, src);
     return true;
   }
   /* Außerhalb der regulären Handelszeit: jüngste Token-Kurse für Depot und Watchlist. Erst ein Schnappschuss aller
@@ -4534,7 +4555,7 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
         var rest = [];
         list.forEach(function (s) {
           var d = got[A.krWsName(tk(s))], p = A.wsPrice(d), q = A.q[s.id];
-          if (p && plausible(p, q.p, tk(s))) { if (applyTok(s, p, Math.min(now, d.t || now), 'Kraken', now)) ids.push(s.id); }
+          if (p && plausible(p, q.p, tk(s)) && A.tokLead(tk(s)) !== 'Hyperliquid') { if (applyTok(s, p, Math.min(now, d.t || now), 'Kraken', now)) ids.push(s.id); }
           else rest.push(s);
         });
         return U.pool(rest, 3, function (s) {
@@ -4624,22 +4645,24 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
      Änderung von Geld oder Brief kommt sofort – und Hyperliquid alle acht Sekunden (alle Mitten einer Börse in einem
      Abruf). Depot, Listen und Aktienseite rechnen damit laufend; der Tageschart bekommt höchstens einen Kurs je Minute. */
   var tl = { want: {}, ws: null, subbed: {}, bad: {}, pairs: {}, coins: {}, retry: 2000, timer: null, check: null, hl: null, hlAt: 0,
-    paused: false, pending: {}, flush: null, kAt: {}, m: null, saved: 0 };
+    paused: false, pending: {}, flush: null, kAt: {}, hAt: {}, m: null, saved: 0 };
   function tlNow() { return A.tokLive._now ? A.tokLive._now() : Date.now(); }
   function tlActive() { return !tl.paused && Object.keys(tl.want).length > 0 && BC.hours.status(tlNow()).state !== 'open'; }
   /* Neuer Kurs eines Tokens: in die Kurse aller Werte mit diesem Ticker */
   function tlTick(t, p, src) {
     var ids = tl.want[t], now = tlNow();
     if (!ids || !(p > 0)) return;
-    if (src === 'Kraken') tl.kAt[t] = now;
-    else if (tl.kAt[t] && now - tl.kAt[t] < 120000) return;       /* Kraken hat Vorrang, solange es liefert */
+    if (src === 'Kraken') tl.kAt[t] = now; else tl.hAt[t] = now;
+    /* Vorrang hat die führende Quelle (die des Tageschart), ohne Angabe Kraken – jeweils solange sie liefert */
+    var lead = A.tokLead(t) || 'Kraken', lAt = lead === 'Kraken' ? tl.kAt[t] : tl.hAt[t];
+    if (src !== lead && lAt && now - lAt < 120000) return;
     ids.forEach(function (id) {
       var q = A.q[id];
       if (!q || !plausible(p, q.p, t) || (q.x && q.x.t > now)) return;
       if (q.x && q.x.p === p && q.x.tok === src && now - q.x.t < 30000) return;
       q.x = { p: p, t: now, tok: src };
       q.live = true;
-      A.extAdd(id, now, p);
+      A.extAdd(id, now, p, src);
       tl.pending[id] = 1;
     });
     if (!tl.flush && Object.keys(tl.pending).length) tl.flush = setTimeout(tlFlush, 800);
@@ -4713,7 +4736,7 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
     var dexes = {}, now = tlNow();
     Object.keys(tl.coins).forEach(function (c) {
       var t = tl.coins[c];
-      if (tl.kAt[t] && now - tl.kAt[t] < 120000) return;
+      if (tl.kAt[t] && now - tl.kAt[t] < 120000 && A.tokLead(t) !== 'Hyperliquid') return;
       dexes[c.split(':')[0]] = 1;
     });
     Object.keys(dexes).forEach(function (dex) {
@@ -13563,14 +13586,34 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
     el.hidden = !it;
     el.innerHTML = it ? '<p class="ez-i-h">' + BC.util.esc(it[0]) + '</p><p class="ez-i-t">' + BC.util.esc(it[1]) + '</p>' : '';
   };
+  /* Name, Zeichen und Satz je Ansicht – für den Knopf oben und die Auswahl */
+  APP.MODE_INFO = {
+    easy: { n: 'Anfänger', ic: 'help', t: 'Ruhiger Überblick in Klartext: Ampel, Chance-Risiko-Bild und die fünf wichtigsten Punkte je Aktie.' },
+    pro: { n: 'Profi', ic: 'grid', t: 'Alle Werkzeuge: volle Chart-Technik mit Szenarien, Fibonacci und Mustern, alle Scanner-Filter.' },
+    day: { n: 'Daytrading', ic: 'bolt', t: 'Tages-Setups und Chart zuerst: Einstieg, Stopp und Ziel, Kerzen live – alle Werkzeuge bleiben.' }
+  };
   APP.applyMode = function () {
-    var m = APP.mode(), sw = document.getElementById('topMode');
+    var m = APP.mode(), b = document.getElementById('topMode'), info = APP.MODE_INFO[m];
     document.documentElement.setAttribute('data-mode', m);
-    /* der aktive Knopf schaltet beim Antippen um (auf schmalen Bildschirmen ist nur er sichtbar) */
-    if (sw) [].forEach.call(sw.querySelectorAll('button'), function (b) {
-      var on = b.getAttribute('data-v') === m;
-      b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on));
-      if (on) b.setAttribute('data-next', APP.MODES[(APP.MODES.indexOf(m) + 1) % APP.MODES.length]); else b.removeAttribute('data-next');
+    /* Knopf oben: ausgeschriebener Name der Ansicht; Antippen öffnet die Auswahl (kein Durchschalten) */
+    if (b && info) {
+      b.setAttribute('data-v', m);
+      b.setAttribute('aria-label', 'Ansicht: ' + info.n + ' – antippen zum Wählen');
+      var n = b.querySelector('.mode-n');
+      if (n) n.textContent = info.n;
+    }
+  };
+  /* Auswahl der Ansicht als Blatt von unten: drei Einträge mit Satz, die aktive mit Haken */
+  APP.modePick = function () {
+    var m = APP.mode(), e = BC.util.esc;
+    BC.ui.sheet({
+      title: 'Ansicht wählen', focus: false,
+      body: '<div class="mode-list" role="radiogroup" aria-label="Ansicht">' + APP.MODES.map(function (k) {
+        var x = APP.MODE_INFO[k], on = k === m;
+        return '<button type="button" class="mode-opt' + (on ? ' is-on' : '') + '" role="radio" aria-checked="' + on + '" data-act="mode-set" data-v="' + k + '">' +
+          '<span class="mode-opt-ic">' + BC.ui.icon(x.ic) + '</span><span class="mode-opt-t"><b>' + e(x.n) + '</b><small>' + e(x.t) + '</small></span>' +
+          '<span class="mode-opt-ok" aria-hidden="true">' + (on ? BC.ui.icon('check') : '') + '</span></button>';
+      }).join('') + '</div><p class="mode-note">Es ändert sich nur die Darstellung – Depot, Alarme, Papierdepot und alle Funktionen bleiben, wie sie sind.</p>'
     });
   };
   APP.applyTheme = function () {
@@ -13800,9 +13843,10 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
     APP.applyTheme();
     APP.applyMode();
     APP.registerActs({
+      'mode-pick': function () { APP.modePick(); },
       'mode-set': function (btn) {
         var v = APP.MODES.indexOf(btn.getAttribute('data-v')) >= 0 ? btn.getAttribute('data-v') : 'pro';
-        if (APP.mode() === v && btn.getAttribute('data-next')) v = btn.getAttribute('data-next');
+        if (BC.ui.sheetOpen()) BC.ui.closeSheet();
         if (APP.mode() === v) return;
         BC.state.mode = v;
         BC.save();
@@ -17189,11 +17233,18 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
   function appendExt(d) {
     if (!d || d.range !== '1d' || isCrypto() || !d.bars.length || !BC.sym.isUS(sym) || hsym) return;
     var last = d.bars[d.bars.length - 1], pts = A.extSince(sym.id, last.t), q = A.eff(A.q[sym.id]);
-    if (q && (q.ses === 'pre' || q.ses === 'post') && q.t > last.t && q.p > 0 && (!pts.length || q.t > pts[pts.length - 1][0])) pts.push([q.t, q.p]);
+    /* Mit Token-Linie nur Kurse derselben Quelle (oder von der Börse selbst) – ein Kurs der anderen Quelle gäbe am Ende einen Sprung */
+    if (d.tok) pts = pts.filter(function (x) { return !x[2] || x[2] === d.tok.src; });
+    if (q && (q.ses === 'pre' || q.ses === 'post') && q.t > last.t && q.p > 0 && !otherTok(d, q) && (!pts.length || q.t > pts[pts.length - 1][0])) pts.push([q.t, q.p]);
     pts.forEach(function (x) {
       var ses = BC.chart.sessionX(x[0]);
       if (ses && addPoint(d, x[0], x[1]) && ses === 'night') d.night = true;
     });
+  }
+  /* Kommt der wirksame Kurs von der anderen Token-Quelle als die Linie im Chart? */
+  function otherTok(d, q) {
+    var x = A.q[sym.id] && A.q[sym.id].x;
+    return !!(d && d.tok && x && x.tok && x.tok !== d.tok.src && q && q.t === x.t);
   }
   function setSrcNote(d) {
     var f = byId('sChSrc');
@@ -17219,6 +17270,8 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
       appendExt(d);
       drawChart();
       setSrcNote(d);
+      /* Kurs oben aus derselben Quelle wie die Linie */
+      A.tokAdopt(sym, x, Date.now());
     }, function (err) {
       /* kein Token oder gerade nicht erreichbar: Der Chart bleibt, wie er ist, die Fußzeile sagt warum */
       if (!alive(r) || my !== chart.run || chart.data !== d || d.tok) return;
@@ -17251,6 +17304,8 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
     /* Kurs aus Vor-/Nachbörse oder Nachthandel nur anhängen, wenn er an die Linie anschließt (höchstens drei Stunden Lücke) –
        sonst entstünde z. B. übers Wochenende ein senkrechter Sprung ans Linienende; der Kurs steht oben über dem Chart */
     if (!isCrypto() && extQ && q.t - b.t > 3 * 3600000) return;
+    /* Kurs der anderen Token-Quelle nicht an die Linie hängen (die Quellen weichen am Wochenende auch mal um einige Prozent ab) */
+    if (extQ && otherTok(d, q)) return;
     if (!addPoint(d, q.t, q.p)) return;
     if (Date.now() - chart.at > 4000) drawChart();
   }
@@ -19013,12 +19068,17 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
     /* Szenario gewählt: Fibonacci dieses Szenarios mit im Chart – Bezugsschwung (von–bis), Zone, Ziele, Ungültig */
     if (scen === 'bull' || scen === 'bear' || scen === 'range') ov = ov.concat(fibScenOverlay(a, d, scen));
     var ind = !scen && cfg.all.indexOf('ma') >= 0 ? (klar ? ['sma50', 'sma200'] : ['sma20', 'sma50', 'sma200']) : [];
-    tech.ctl = BC.chart.render(el, { bars: atEnd ? a.bars : a.bars.slice(0, w.end + 1), lead: w.start, range: range }, {
+    var ctData = { bars: atEnd ? a.bars : a.bars.slice(0, w.end + 1), lead: w.start, range: range }, ctOpt = {
       type: 'candle', ind: ind, cur: cu, future: fut,
       height: hgt, overlay: ov, onScrub: ctRead, volume: true, futLab: ctFutLab(k), scrubBlock: function () { return ctg.multi || ctg.pan || (ctg.one && !ctg.hold); },
       /* Auswahl nur, wenn sie im Bild ist – sonst würde alles andere grundlos blass */
       sel: selK && ov.some(function (o) { return o.sel === selK; }) ? selK : ''
-    });
+    };
+    /* Live: am rechten Rand zieht die laufende Kerze schon jetzt mit dem jüngsten Kurs mit */
+    if (atEnd) ctData = ctLiveData(ctData, k) || ctData;
+    tech.ctl = BC.chart.render(el, ctData, ctOpt);
+    ctLiveR.args = atEnd ? { el: el, data: ctData, opt: ctOpt, k: k, id: cid() } : null;
+    ctLiveR.at = Date.now();
     var sb = byId(ctv.full ? 'ctScenBarFull' : 'ctScenBar');
     if (sb) sb.innerHTML = ctScenBarHtml(d);
     /* Weg zum Ziel direkt unter dem Szenario-Schalter: Direkt, Muster, Umweg (Vorschlag der App vorgewählt) */
@@ -19078,7 +19138,57 @@ button.act-row{width:100%;border:0;border-top:1px solid var(--line);background:n
       if (tab === 'facts' && sub !== 'firm') drawTech();
     }, Math.max(0, 15000 - (Date.now() - techLiveAt)));
   }
-  function liveAll() { if (tab === 'overview') liveBar(); else techLive(); }
+  /* ---------- Chart-Technik live wie bei TradingView: Die laufende Kerze zieht mit jedem Kurs mit ----------
+     Gezeichnet höchstens einmal je Sekunde und nur die Kerzen – Szenarien, Linien und Texte bleiben, wie sie gerechnet wurden.
+     Neu gerechnet wird wie bisher: Tageskerzen im 15-Sekunden-Takt; Stunden, Wochen und Monate alle 30 Sekunden
+     und sofort, wenn eine neue Kerze beginnt. Während eines Fingers auf dem Chart (Zoomen, Schieben, Ablesen) wartet das Bild. */
+  var ctLiveR = { args: null, at: 0, t: 0, calc: {} };
+  function ctLiveOpt(k) {
+    if (isIntra(k)) return { utc: isCrypto(), reg: !isCrypto() };
+    return { unit: k === 'w' ? 'week' : (k === 'm' ? 'month' : 'day'), utc: isCrypto(), hl: k === 'd' && !isCrypto() };
+  }
+  /* Kopie der Kerzen mit dem Live-Kurs in der letzten (oder einer neuen) Kerze – null, wenn sich nichts ändert */
+  function ctLiveData(data, k) {
+    var lq = liveQ();
+    if (!lq || !data || !data.bars || !data.bars.length) return null;
+    var x = { bars: data.bars.slice(), lead: data.lead, range: data.range };
+    return BC.chart.liveMerge(x, lq, ctLiveOpt(k)) ? x : null;
+  }
+  function ctShown() { return !!(sym && tech.a && tab === 'facts' && (sub === 'chart' || ctv.full)); }
+  function ctBusy() { return ctg.multi || ctg.pan || ctg.one || ctg.hold || !!ctg.raf; }
+  /* Stunden-, Wochen- und Monatskerzen mit dem Live-Kurs neu rechnen (die Tageskerzen rechnet techLive) */
+  function ctFrameCalc(k) {
+    var x = isIntra(k) ? (ltf.id === cid() ? ltf[k] : null) : ((k === 'w' || k === 'm') && htf.id === cid() ? htf[k] : null);
+    if (!x || !x.a || !x.bars) return false;
+    var lq = liveQ(), bars = x.bars.slice();
+    if (!lq || !BC.chart.liveMerge({ bars: bars }, lq, ctLiveOpt(k))) return false;
+    var an = BC.ta.analyze(bars, isIntra(k) ? { now: Date.now(), intraday: true } : { now: Date.now() });
+    if (!an) return false;
+    x.a = an; x.bars = bars;
+    ctLiveR.calc[k] = Date.now();
+    return true;
+  }
+  function ctLiveDraw() {
+    ctLiveR.t = 0;
+    var R = ctLiveR.args;
+    if (!R || !ctShown() || R.id !== cid() || R.k !== (BC.state.ct.k || 'd') || !R.el.isConnected) return;
+    if (ctBusy()) { ctLiveSoon(); return; }
+    var k = R.k, x = ctLiveData(R.data, k);
+    if (!x) return;
+    /* Neue Kerze (oder Zeit für den Takt): Stunden, Wochen und Monate neu rechnen und ganz zeichnen */
+    if (k !== 'd' && (x.bars.length !== R.data.bars.length || Date.now() - (ctLiveR.calc[k] || 0) > 30000) && ctFrameCalc(k)) { drawChartTech(); return; }
+    if (x.bars.length !== R.data.bars.length) return;           /* Tageskerzen: neue Kerze kommt mit dem 15-Sekunden-Takt */
+    R.data = x;
+    tech.ctl = BC.chart.render(R.el, x, R.opt);
+    R.el.setAttribute('data-live', String(x.bars[x.bars.length - 1].c));
+    ctLiveR.at = Date.now();
+  }
+  function ctLiveSoon() {
+    if (ctLiveR.t || !ctShown()) return;
+    var my = run;
+    ctLiveR.t = setTimeout(function () { if (alive(my)) ctLiveDraw(); else ctLiveR.t = 0; }, Math.max(60, 1000 - (Date.now() - ctLiveR.at)));
+  }
+  function liveAll() { if (tab === 'overview') liveBar(); else { techLive(); ctLiveSoon(); } }
   var tradeLiveSoon = U.debounce(function () { if (sym && tab === 'facts' && sub === 'trade') tradeLive(); }, 3000);
   /* Läuft der letzte Tag noch (Krypto: UTC-Tag, Aktien: Handel offen), zählt seine Kerze als vorläufig */
   function markRunning(d) {
