@@ -1,0 +1,22 @@
+// Kurswerk – Einstellungen für Cloudflare Workers
+// Geheime Werte (E-Mail, API-Token, IDs) stehen NICHT hier, sondern als Secrets im Cloudflare-Dashboard.
+{
+  "name": "kurswerk",
+  "main": "worker.js",
+  "compatibility_date": "2025-11-01",
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS",
+    "run_worker_first": ["/admin", "/admin/*", "/einladung/*", "/zugang", "/zugang/*"]
+  },
+  "kv_namespaces": [
+    {
+      "binding": "KV",
+      "id": "6ffab0d217494c8e9c3246ef923b8940"
+    }
+  ],
+  "workers_dev": false,
+  "preview_urls": false,
+  "keep_vars": true,
+  "observability": { "enabled": true }
+}
