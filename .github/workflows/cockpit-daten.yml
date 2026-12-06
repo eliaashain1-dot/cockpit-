@@ -1,27 +1,35 @@
-# Kurswerk / Börsen-Cockpit – Daten für Wirtschaftskalender, Konjunktur-Chart, Stimmung und Scanner (Fassung 6)
-# Holt einmal pro Stunde den Wirtschaftskalender (Forex Factory) und den Fear-&-Greed-Index von CNN, alle drei Stunden
+# Kurswerk / Börsen-Cockpit – Daten für Wirtschaftskalender, Konjunktur-Chart, Stimmung und Scanner (Fassung 8)
+# Läuft im Bedarfstakt: montags bis freitags von 12 bis 22 Uhr UTC stündlich (US-Handel samt Vor- und Nachbörse), sonst zwei- bis
+# dreimal am Tag. Holt den Wirtschaftskalender (Forex Factory) und den Fear-&-Greed-Index von CNN, alle drei Stunden
 # die Konjunkturreihen der US-Notenbank St. Louis (FRED), und legt alles im Zweig „daten“ dieses Repositorys ab.
-# Der Scanner bewertet während des US-Handels etwa alle drei Stunden und nach Börsenschluss alle US-Aktien ab
+# Der Scanner bewertet während des US-Handels etwa stündlich und nach Börsenschluss alle US-Aktien ab
 # 2 Mrd. $ Börsenwert (Technik, relative Stärke, Branche, Makro). Sein Rechenwerk holt er vom eigenen Kurswerk-Server
 # (KURSWERK unten, /rechenwerk.js – Verbesserungen kommen dann mit jedem Hochladen des Servers), sonst aus rechenwerk.js
 # oder der index.html in diesem Repository. Die Kurse kommen abwechselnd von Nasdaq und Stooq (Yahoo, wenn es nicht sperrt);
 # was in der Zeitgrenze nicht mehr drankommt, bleibt mit seinem letzten Stand und kommt im nächsten Lauf zuerst dran.
+# Alpaca (wahlweise): Mit den Repository-Secrets ALPACA_KEY_ID und ALPACA_SECRET_KEY (kostenloses Konto) kommen die Tageskerzen der
+# Aktien, für die die anderen Quellen nichts liefern, über Alpaca (feed=sip, Ende mindestens 15 Minuten zurück).
+# Repository-Variablen (Settings → Secrets and variables → Actions → Variables), alle wahlweise:
+#   QUELLEN_AUS  einzelne Kursquellen abschalten, z. B. „yahoo, stooq“ (yahoo, nasdaq, stooq, alpaca)
+#   KURS_HAUPT   „alpaca“ = Alpaca als erste Quelle – gilt erst, wenn der Vergleich mit den anderen Quellen mehrere Tage lang passt
+#   LAUF_DECKEL  Höchstdauer eines Laufs in Minuten (Vorgabe 35; in einem privaten Repository 8, das schont das Minuten-Kontingent)
+# Jeder Lauf zählt seine Minuten mit (stand.json, Feld tank) – die App zeigt Verbrauch und Hochrechnung für den Monat.
 # Die App liest alle Daten von dort.
 # Nur direkte Abrufe, keine fremden Umweg-Dienste. Antwortet eine Quelle nicht, bleibt der letzte Stand.
 # Konjunkturreihen (FRED): Sperrt FRED die CSV-Datei, hilft ein kostenloser FRED-Schlüssel als Repository-Secret FRED_KEY
 # (Settings → Secrets and variables → Actions). Ohne ihn holt die App die Reihen bei Bedarf über den eigenen Server.
 # Einrichten: Diese Datei als .github/workflows/cockpit-daten.yml ins Repository legen. Sonst ist nichts zu tun.
-# >>> betreiber
-# Fassung 5: zusätzlich der Schritt „Hebel-Bilanz“ – nur für den Betreiber des eigenen Kurswerk-Servers, nur mit dem Repository-Secret
-# BILANZ_TOKEN (derselbe Wert wie beim Server). Ohne das Secret tut er nichts. Er rechnet im Schatten und meldet signiert an den eigenen
-# Server (Cloudflare D1); in den Zweig „daten“ und ins Protokoll kommt davon nichts außer einem kurzen Stand ohne Werte.
-# Fassung 6: Selbsttest und Lernstand liegen nicht mehr in scanner.json (Zweig „daten“), sondern geschützt in D1 beim eigenen Server. Der
-# Scanner-Schritt holt dafür – nur mit BILANZ_TOKEN – das Modul des Betreibers signiert vom Server und legt den Stand signiert dort ab.
-# <<< betreiber
+# >>> zusatz
+# Zusatz für einen eigenen Kurswerk-Server – nur mit dem Repository-Secret KURSWERK_KEY (derselbe Wert wie beim Server). Ohne das
+# Secret passiert nichts davon. Ein Modul, das signiert vom eigenen Server kommt, darf den Lauf ergänzen; was es braucht und
+# liefert, bleibt beim Server. In den Zweig „daten“ und ins Protokoll kommt davon nur ein kurzer Stand ohne Werte.
+# <<< zusatz
 name: Cockpit-Daten
 on:
   schedule:
-    - cron: '23 * * * *'
+    - cron: '23 12-22 * * 1-5'
+    - cron: '23 2,7 * * 1-5'
+    - cron: '23 6,14,22 * * 0,6'
   workflow_dispatch:
 permissions:
   contents: write
@@ -31,21 +39,26 @@ concurrency:
 jobs:
   daten:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: ${{ fromJSON(vars.LAUF_DECKEL || '35') }}
     steps:
       - name: Kalender, Konjunkturreihen und Stimmung holen
         timeout-minutes: 8
         env:
           GH_READ: ${{ github.token }}
           FRED_KEY: ${{ secrets.FRED_KEY }}
+          LAUF_DECKEL: ${{ vars.LAUF_DECKEL }}
         run: |
           mkdir -p out
           node - <<'JS'
           const fs = require('fs');
           const REPO = process.env.GITHUB_REPOSITORY;
           const NOW = Date.now();
-          const DEADLINE = NOW + (+process.env.COCKPIT_BUDGET || 5 * 60e3);
+          /* Höchstdauer des ganzen Laufs (LAUF_DECKEL, Minuten): dieser Schritt bekommt höchstens ein Viertel davon */
+          const DECKEL = Math.max(4, Math.min(60, +process.env.LAUF_DECKEL || 35));
+          const DEADLINE = NOW + (+process.env.COCKPIT_BUDGET || Math.min(5, Math.max(1.5, DECKEL / 4)) * 60e3);
           const WAIT = +process.env.COCKPIT_TIMEOUT || 12000;
+          /* Beginn des Laufs für die folgenden Schritte (Minuten-Zähler, Zeitgrenzen) */
+          try { if (process.env.GITHUB_ENV) fs.appendFileSync(process.env.GITHUB_ENV, 'KW_T0=' + NOW + '\n'); } catch (e) { /* ohne geht es auch */ }
           const HEAD = { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36',
             'Accept': 'text/csv,application/json,text/plain,*/*', 'Accept-Language': 'en-US,en;q=0.9' };
           const FRED = ['CPIAUCSL', 'CPILFESL', 'T10YIE', 'FEDFUNDS', 'UNRATE', 'PAYEMS', 'ICSA', 'DGS10', 'DGS2', 'T10Y2Y',
@@ -128,6 +141,9 @@ jobs:
           (async () => {
             const stand = { t: NOW, ff: '', fred: {}, wege: {} };
             const save = () => fs.writeFileSync('out/stand.json', JSON.stringify(stand, null, 1));
+            /* Minuten-Zähler des Monats vom letzten Lauf übernehmen (der Schritt „ablegen“ zählt diesen Lauf dazu) */
+            const vor = await previous('stand');
+            if (vor && vor.tank && typeof vor.tank === 'object') stand.tank = vor.tank;
             save();
             // 1. Wirtschaftskalender
             const kal = { v: 1, t: NOW, src: 'Forex Factory', ff: [] };
@@ -215,9 +231,9 @@ jobs:
             }
             stand.dauer = Math.round((Date.now() - NOW) / 1000) + ' s';
             save();
-            stand.wf = 6;
+            stand.wf = 8;
             save();
-            fs.writeFileSync('out/README.md', '# Daten fürs Börsen-Cockpit\n\nWird stündlich von der GitHub-Action „Cockpit-Daten“ erzeugt. Bitte nicht von Hand ändern.\n');
+            fs.writeFileSync('out/README.md', '# Daten fürs Börsen-Cockpit\n\nWird von der GitHub-Action „Cockpit-Daten“ erzeugt. Bitte nicht von Hand ändern.\n');
             log('Fertig:', JSON.stringify({ ff: stand.ff, cnn: stand.cnn, wege: stand.wege, reihen: Object.keys(makro.fred).length, dauer: stand.dauer }));
           })().catch((e) => { console.error(e); process.exit(1); });
           JS
@@ -227,24 +243,31 @@ jobs:
         env:
           COCKPIT_EVENT: ${{ github.event_name }}
           GH_READ: ${{ github.token }}
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          QUELLEN_AUS: ${{ vars.QUELLEN_AUS }}
+          KURS_HAUPT: ${{ vars.KURS_HAUPT }}
+          LAUF_DECKEL: ${{ vars.LAUF_DECKEL }}
           # Adresse des eigenen Kurswerk-Servers (setzt die App beim Kopieren ein; leer = nur das Rechenwerk im Repository)
           KURSWERK: 'https://kurswerk.online'
-          # >>> betreiber
-          BILANZ_TOKEN: ${{ secrets.BILANZ_TOKEN }}
+          # >>> zusatz
+          KURSWERK_KEY: ${{ secrets.KURSWERK_KEY }}
           CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
-          # <<< betreiber
+          # <<< zusatz
         run: |
           mkdir -p out
           node - <<'JS'
           const fs = require('fs'), vm = require('vm');
           const REPO = process.env.GITHUB_REPOSITORY, NOW = Date.now(), EVENT = process.env.COCKPIT_EVENT || '';
-          const DEADLINE = NOW + (+process.env.COCKPIT_SCAN_BUDGET || 22 * 60e3);
+          /* Zeitgrenze des Scanners: wie bisher 22 Minuten – oder kürzer, wenn LAUF_DECKEL den ganzen Lauf enger begrenzt */
+          const DECKEL = Math.max(4, Math.min(60, +process.env.LAUF_DECKEL || 35));
+          const DEADLINE = NOW + (+process.env.COCKPIT_SCAN_BUDGET || Math.min(22, Math.max(2, DECKEL - 3.5)) * 60e3);
           const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
           const read = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return null; } };
           const stand = read('out/stand.json') || { t: NOW, wege: {} };
           const save = () => fs.writeFileSync('out/stand.json', JSON.stringify(stand, null, 1));
-          stand.wf = 6;
+          stand.wf = 8;
           /* Abruf mit Zeitgrenze, Ergebnis { ok, status, text } */
           async function get(url, o) {
             o = o || {};
@@ -286,26 +309,29 @@ jobs:
               vm.runInThisContext(code, { filename: f });
             }
             const S = globalThis.BC && globalThis.BC.scan;
+            /* Kursquellen: Alpaca nur mit beiden Secrets; QUELLEN_AUS schaltet einzelne Quellen ab; KURS_HAUPT wählt die erste Quelle */
+            const AID = String(process.env.ALPACA_KEY_ID || '').trim(), ASEC = String(process.env.ALPACA_SECRET_KEY || '').trim();
+            const quellen = { alpaca: AID && ASEC ? { id: AID, key: ASEC } : null, aus: String(process.env.QUELLEN_AUS || ''), haupt: String(process.env.KURS_HAUPT || '').trim().toLowerCase() };
             if (!S || !S.run) return keep('Fehler: Scanner in der App-Datei unvollständig');
             /* side: Stand einer Zusatz-Auswertung (bleibt außerhalb von scanner.json); hold: Datei des letzten Laufs unverändert lassen */
             let side = null, hold = false, after = null;
-            /* >>> betreiber */
-            /* Nur mit dem Secret BILANZ_TOKEN: Modul des Betreibers und Lernstand signiert vom eigenen Server (D1). Ins Protokoll kommt
-               nur ein kurzer Stand ohne Kürzel und Zahlen. Scheitert der Abruf, läuft der Scanner ohne den Teil – der Stand beim Server
-               bleibt dann unberührt (nichts wird mit einem leeren Stand überschrieben). */
-            const TOKEN = String(process.env.BILANZ_TOKEN || ''), crypto = require('crypto');
-            if (TOKEN.length >= 32 && KW && typeof S.carry === 'function') {
+            /* >>> zusatz */
+            /* Nur mit dem Secret KURSWERK_KEY: Ein Modul vom eigenen Server (signiert geholt) darf den Lauf ergänzen. Ins Protokoll kommt
+               nur ein kurzer Stand ohne Kürzel und Zahlen. Scheitert der Abruf, läuft der Scanner ohne den Zusatz – Felder der bisherigen
+               Datei, die er nicht kennt, bleiben dann unverändert stehen (nichts geht verloren, nichts wird leer überschrieben). */
+            const KEY = String(process.env.KURSWERK_KEY || ''), crypto = require('crypto');
+            const fremd = !!prev && typeof S.carry === 'function' && Array.isArray(S.DATA_KEYS) && Object.keys(prev).some((k) => S.DATA_KEYS.indexOf(k) < 0);
+            if (KEY.length >= 32 && KW && typeof S.carry === 'function') {
               const ACC = process.env.CF_ACCESS_CLIENT_ID && process.env.CF_ACCESS_CLIENT_SECRET ? { 'CF-Access-Client-Id': process.env.CF_ACCESS_CLIENT_ID, 'CF-Access-Client-Secret': process.env.CF_ACCESS_CLIENT_SECRET } : {};
-              const asc = (o) => JSON.stringify(o).replace(/[\u007f-\uffff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
               /* signiert: HMAC-SHA256 über Zeit, Methode, Pfad und Inhalt – das Secret selbst geht nie über die Leitung */
               const api = async (method, p, txt) => {
                 txt = txt == null ? '' : txt;
                 let last = 0;
                 for (let n = 0; n < 2; n++) {
                   const ts = String(Date.now()), u = new URL(KW + p);
-                  const sig = crypto.createHmac('sha256', TOKEN).update(ts + '\n' + method + '\n' + u.pathname + u.search + '\n' + crypto.createHash('sha256').update(txt).digest('hex')).digest('hex');
+                  const sig = crypto.createHmac('sha256', KEY).update(ts + '\n' + method + '\n' + u.pathname + u.search + '\n' + crypto.createHash('sha256').update(txt).digest('hex')).digest('hex');
                   try {
-                    const r = await fetch(u.href, { method, redirect: 'manual', headers: Object.assign({ 'X-Bz-Ts': ts, 'X-Bz-Sig': sig, 'Content-Type': 'application/json' }, ACC), body: method === 'GET' ? undefined : txt, signal: AbortSignal.timeout(30000) });
+                    const r = await fetch(u.href, { method, redirect: 'manual', headers: Object.assign({ 'X-Kw-Ts': ts, 'X-Kw-Sig': sig, 'Content-Type': 'application/json' }, ACC), body: method === 'GET' ? undefined : txt, signal: AbortSignal.timeout(30000) });
                     const text = await r.text();
                     let json = null;
                     try { json = JSON.parse(text); } catch (e) { json = null; }
@@ -316,36 +342,26 @@ jobs:
                 }
                 return { ok: false, status: last, json: null, text: '' };
               };
-              const why = (st) => '(' + st + (st === 401 ? ' – BILANZ_TOKEN prüfen' : (st >= 300 && st < 400 ? ' – Cloudflare Access?' : '')) + ')';
-              const put = async (sd) => {
-                let ok = true;
-                if (sd.lab) ok = (await api('POST', '/api/bilanz/lern?teil=lab', asc(sd.lab))).ok && ok;
-                if (sd.osl) ok = (await api('POST', '/api/bilanz/lern?teil=osl', asc(sd.osl))).ok && ok;
-                const plan = sd.lab && S.labPlan ? S.labPlan(sd.lab, { now: NOW }) : null;
-                if (plan && Array.isArray(sd.notes)) plan.log = sd.notes.slice(0, 12).map((x) => String(x).slice(0, 400));
-                if (plan) ok = (await api('POST', '/api/bilanz/lern?teil=plan', asc(plan))).ok && ok;
-                return ok;
-              };
-              const m = await api('GET', '/api/bilanz/modul?m=lern');
-              if (m.ok && m.text.indexOf('S.plugin') > 0) {
-                vm.runInThisContext(m.text, { filename: 'lern.js' });
-                const st = await api('GET', '/api/bilanz/lern');
-                if (st.ok && st.json && st.json.v) {
-                  side = { lab: st.json.lab || null, osl: st.json.osl || null };
-                  /* einmaliger Umzug: der Stand aus der bisherigen scanner.json geht zum Server, erst danach entfällt er dort */
-                  if (!side.lab && prev && prev.lab) {
-                    side = { lab: prev.lab, osl: prev.osl || null };
-                    if (await put(side)) log('Lernstand: zum Server umgezogen'); else { hold = true; log('Lernstand: Umzug zum Server noch nicht möglich – bleibt vorerst, wo er ist'); }
-                  }
-                  after = async (res) => { if (res && res.side) log('Lernstand: ' + ((await put(res.side)) ? 'abgelegt' : 'Ablegen gescheitert – der nächste Lauf rechnet vom letzten Stand weiter')); };
-                } else { S.plugin = null; hold = !!(prev && prev.lab); log('Lernstand: Server antwortet nicht ' + why(st.status) + ' – dieser Lauf ohne'); }
-              } else if (prev && prev.lab) { hold = true; log('Lernstand: Modul ' + (m.ok ? 'fehlt beim Server (dort läuft noch eine ältere Fassung)' : 'nicht erreichbar ' + why(m.status)) + ' – dieser Lauf ohne'); }
-            } else if (prev && prev.lab) hold = true;
-            /* <<< betreiber */
-            const res = await S.run({ get, log, now: NOW, deadline: DEADLINE, prev, event: EVENT, conc: 8, makro: read('out/makro.json'), stimmung: read('out/stimmung.json'), side, slim: !hold });
+              const why = (st) => '(' + st + (st === 401 ? ' – KURSWERK_KEY prüfen' : (st >= 300 && st < 400 ? ' – Cloudflare Access?' : '')) + ')';
+              const m = await api('GET', '/api/zusatz/modul?m=scan');
+              let Z = null;
+              if (m.ok && m.text.indexOf('KW_ZUSATZ') >= 0) { vm.runInThisContext(m.text, { filename: 'zusatz.js' }); Z = globalThis.KW_ZUSATZ || null; }
+              if (Z && typeof Z.vor === 'function') {
+                const z = (await Z.vor({ S, api, prev, log, why, now: NOW })) || {};
+                side = z.side || null; hold = !!z.hold; after = typeof z.nach === 'function' ? z.nach : null;
+              } else { hold = fremd; log('Zusatz: ' + (m.ok ? 'fehlt beim Server (dort läuft noch eine ältere Fassung)' : 'nicht erreichbar ' + why(m.status)) + ' – dieser Lauf ohne'); }
+            } else hold = fremd;
+            /* <<< zusatz */
+            const res = await S.run({ get, log, now: NOW, deadline: DEADLINE, prev, event: EVENT, conc: 8, makro: read('out/makro.json'), stimmung: read('out/stimmung.json'), side, slim: !hold,
+              alpaca: quellen.alpaca, aus: quellen.aus, haupt: quellen.haupt });
             if (after) await after(res);
             if (res.data) fs.writeFileSync('out/scanner.json', JSON.stringify(res.data));
-            stand.scan = res.status; stand.scanT = res.data ? res.data.t : 0; save();
+            stand.scan = res.status; stand.scanT = res.data ? res.data.t : 0;
+            /* Abdeckung des letzten vollen Laufs (Kurse da / Aktien gesamt), auch wenn dieser Lauf nichts neu gerechnet hat */
+            if (res.data && res.data.abd) stand.abd = res.data.abd;
+            /* die nächsten beiden geplanten Läufe: Ist der zweite vorbei, gilt der Stand als veraltet */
+            if (typeof S.taktNach === 'function') stand.nx = [S.taktNach(NOW, 1), S.taktNach(NOW, 2)];
+            save();
             log('Scanner: ' + res.status);
           })().catch((e) => { console.error(e); keep('Fehler: ' + (e && e.message || e)); });
           JS
@@ -354,6 +370,23 @@ jobs:
         env:
           TOKEN: ${{ github.token }}
         run: |
+          node - <<'JS'
+          // Minuten-Zähler: Dauer dieses Laufs (Beginn bis hier, plus Reserve für Start und Rest), wie bei der Abrechnung auf volle
+          // Minuten aufgerundet, zum Monat dazu. Hochrechnung: Verbrauch je vergangenem Tag mal Tage des Monats.
+          const fs = require('fs');
+          try {
+            const stand = JSON.parse(fs.readFileSync('out/stand.json', 'utf8')), now = Date.now(), t0 = +process.env.KW_T0 || +stand.t || now;
+            const d = new Date(now), m = d.toISOString().slice(0, 7), tage = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+            const min = Math.max(1, Math.ceil((now - t0 + 25000) / 60000)), alt = stand.tank && stand.tank.m === m ? stand.tank : { m, n: 0, min: 0, t1: now };
+            const tank = { m, n: (+alt.n || 0) + 1, min: (+alt.min || 0) + min, l: min, t1: +alt.t1 || now, t: now };
+            const vergangen = Math.max(1, (now - Math.max(tank.t1, Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1))) / 864e5);
+            const rest = tage - d.getUTCDate() + 1 - (now % 864e5) / 864e5;
+            tank.hr = Math.round(tank.min + tank.min / vergangen * Math.max(0, rest));
+            stand.tank = tank;
+            fs.writeFileSync('out/stand.json', JSON.stringify(stand, null, 1));
+            console.log('Minuten: dieser Lauf ' + min + ', im Monat ' + tank.min + ' in ' + tank.n + ' Läufen');
+          } catch (e) { console.log('Minuten: nicht gezählt'); }
+          JS
           cd out
           if [ ! -f stand.json ]; then echo 'Keine Daten geholt'; exit 1; fi
           git init -q -b daten
@@ -363,28 +396,31 @@ jobs:
           git commit -q -m "Daten $(date -u '+%Y-%m-%d %H:%M') UTC"
           git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:daten
           echo 'Abgelegt im Zweig daten.'
-      # >>> betreiber
-      - name: Hebel-Bilanz (nur Betreiber, geschützt)
+      # >>> zusatz
+      - name: Nachlauf (eigener Server)
         if: always()
         continue-on-error: true
         timeout-minutes: 10
         env:
           GH_READ: ${{ github.token }}
           KURSWERK: 'https://kurswerk.online'
-          BILANZ_TOKEN: ${{ secrets.BILANZ_TOKEN }}
+          KURSWERK_KEY: ${{ secrets.KURSWERK_KEY }}
           CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
           TWELVE_KEY: ${{ secrets.TWELVE_KEY }}
+          LAUF_DECKEL: ${{ vars.LAUF_DECKEL }}
         run: |
           node - <<'JS'
-          // Nur mit dem Secret BILANZ_TOKEN. Der Rechenteil kommt signiert vom eigenen Server; Fälle und Ergebnisse gehen signiert dorthin
-          // zurück. Ins (öffentliche) Protokoll schreibt der Schritt nur einen kurzen Stand – keine Kürzel, keine Zahlen, keine Ergebnisse.
+          // Nur mit dem Secret KURSWERK_KEY. Ein Modul kommt signiert vom eigenen Server und arbeitet nur mit ihm zusammen. Ins
+          // (öffentliche) Protokoll schreibt der Schritt nur einen kurzen Stand – keine Kürzel, keine Zahlen, keine Ergebnisse.
           const fs = require('fs'), vm = require('vm'), crypto = require('crypto');
-          const say = (m) => console.log(new Date().toISOString().slice(11, 19), 'Bilanz: ' + m);
-          const TOKEN = String(process.env.BILANZ_TOKEN || ''), KW = /^https:\/\/[a-z0-9.-]+$/i.test(String(process.env.KURSWERK || '')) ? process.env.KURSWERK : '';
-          if (!TOKEN || !KW) { say('nicht eingerichtet'); process.exit(0); }
-          if (TOKEN.length < 32) { say('Secret BILANZ_TOKEN zu kurz (mindestens 32 Zeichen)'); process.exit(0); }
-          const REPO = process.env.GITHUB_REPOSITORY, NOW = Date.now(), DEADLINE = NOW + (+process.env.BILANZ_BUDGET || 8 * 60e3);
+          const say = (m) => console.log(new Date().toISOString().slice(11, 19), 'Nachlauf: ' + m);
+          const KEY = String(process.env.KURSWERK_KEY || ''), KW = /^https:\/\/[a-z0-9.-]+$/i.test(String(process.env.KURSWERK || '')) ? process.env.KURSWERK : '';
+          if (!KEY || !KW) { say('nicht eingerichtet'); process.exit(0); }
+          if (KEY.length < 32) { say('Secret KURSWERK_KEY zu kurz (mindestens 32 Zeichen)'); process.exit(0); }
+          /* Zeitgrenze: acht Minuten – oder was LAUF_DECKEL vom ganzen Lauf noch übrig lässt (mindestens 40 Sekunden) */
+          const DECKEL = Math.max(4, Math.min(60, +process.env.LAUF_DECKEL || 35)), T0 = +process.env.KW_T0 || Date.now();
+          const REPO = process.env.GITHUB_REPOSITORY, NOW = Date.now(), DEADLINE = NOW + (+process.env.NACHLAUF_BUDGET || Math.max(40e3, Math.min(8 * 60e3, T0 + (DECKEL - 0.7) * 60e3 - NOW)));
           const ACC = process.env.CF_ACCESS_CLIENT_ID && process.env.CF_ACCESS_CLIENT_SECRET ? { 'CF-Access-Client-Id': process.env.CF_ACCESS_CLIENT_ID, 'CF-Access-Client-Secret': process.env.CF_ACCESS_CLIENT_SECRET } : {};
           /* Kursquellen: Abruf mit Zeitgrenze, Ergebnis { ok, status, text } */
           async function get(url, o) {
@@ -398,10 +434,10 @@ jobs:
           }
           /* Eigener Server, signiert: HMAC-SHA256 über Zeit, Methode, Pfad und Inhalt – das Secret selbst geht nie über die Leitung */
           async function api(method, p, body) {
-            const txt = body == null ? '' : JSON.stringify(body), ts = String(Date.now()), u = new URL(KW + p);
-            const sig = crypto.createHmac('sha256', TOKEN).update(ts + '\n' + method + '\n' + u.pathname + u.search + '\n' + crypto.createHash('sha256').update(txt).digest('hex')).digest('hex');
+            const txt = body == null ? '' : (typeof body === 'string' ? body : JSON.stringify(body)), ts = String(Date.now()), u = new URL(KW + p);
+            const sig = crypto.createHmac('sha256', KEY).update(ts + '\n' + method + '\n' + u.pathname + u.search + '\n' + crypto.createHash('sha256').update(txt).digest('hex')).digest('hex');
             try {
-              const r = await fetch(u.href, { method, redirect: 'manual', headers: Object.assign({ 'X-Bz-Ts': ts, 'X-Bz-Sig': sig, 'Content-Type': 'application/json' }, ACC), body: body == null ? undefined : txt, signal: AbortSignal.timeout(30000) });
+              const r = await fetch(u.href, { method, redirect: 'manual', headers: Object.assign({ 'X-Kw-Ts': ts, 'X-Kw-Sig': sig, 'Content-Type': 'application/json' }, ACC), body: body == null ? undefined : txt, signal: AbortSignal.timeout(30000) });
               const text = await r.text();
               let json = null;
               try { json = JSON.parse(text); } catch (e) { json = null; }
@@ -421,9 +457,9 @@ jobs:
               if (r.ok && r.text.indexOf('/* ===== 07-scan.js ===== */') > 0) { src = r.text; break; }
             }
             if (!src) return say('Rechenwerk nicht erreichbar');
-            const m = await api('GET', '/api/bilanz/modul');
-            if (!m.ok || m.text.indexOf('BC.bilanz') < 0) {
-              return say(m.status === 401 ? 'Server lehnt ab (401) – BILANZ_TOKEN beim Server und hier gleich setzen'
+            const m = await api('GET', '/api/zusatz/modul?m=nach');
+            if (!m.ok || m.text.indexOf('KW_NACH') < 0) {
+              return say(m.status === 401 ? 'Server lehnt ab (401) – KURSWERK_KEY stimmt nicht mit dem Wert beim Server überein'
                 : (m.status === 403 || (m.status >= 300 && m.status < 400) ? 'Server lehnt ab (' + m.status + ') – Cloudflare Access? Service-Token als CF_ACCESS_CLIENT_ID und CF_ACCESS_CLIENT_SECRET hinterlegen'
                   : 'Server nicht erreichbar (' + m.status + ')'));
             }
@@ -432,12 +468,15 @@ jobs:
               if (!code) return say('Rechenwerk unvollständig');
               vm.runInThisContext(code, { filename: f });
             }
-            vm.runInThisContext(m.text, { filename: 'bilanz.js' });
+            vm.runInThisContext(m.text, { filename: 'nachlauf.js' });
             let data = null;
             try { data = JSON.parse(fs.readFileSync('out/scanner.json', 'utf8')); } catch (e) { data = null; }
             /* optional: eigener Twelve-Data-Schlüssel (Secret TWELVE_KEY) als Ausweichquelle für 5-Min.-Kerzen, wenn Yahoo sperrt */
-            const res = await globalThis.BC.bilanz.run({ api, get, now: NOW, deadline: DEADLINE, data, rw: src, twelve: String(process.env.TWELVE_KEY || '').trim() });
+            /* Die Dateien dieses Laufs gehen zusätzlich direkt an den eigenen Server (dateien: Name → Text) */
+            const dateien = {};
+            for (const f of fs.readdirSync('out')) if (/^[a-z]+\.json$/.test(f)) { try { dateien[f] = fs.readFileSync('out/' + f, 'utf8'); } catch (e) { /* fehlt */ } }
+            const res = await globalThis.KW_NACH.run({ api, get, now: NOW, deadline: DEADLINE, data, rw: src, twelve: String(process.env.TWELVE_KEY || '').trim(), dateien });
             say(res && res.status ? res.status : 'fertig');
           })().catch((e) => { say('Fehler (' + ((e && e.name) || 'unbekannt') + ')'); });
           JS
-      # <<< betreiber
+      # <<< zusatz
