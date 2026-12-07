@@ -1,6 +1,9 @@
-# Kurswerk / Börsen-Cockpit – Daten für Wirtschaftskalender, Konjunktur-Chart, Stimmung und Scanner (Fassung 8)
+# Kurswerk / Börsen-Cockpit – Daten für Wirtschaftskalender, Konjunktur-Chart, Stimmung und Scanner (Fassung 9)
 # Läuft im Bedarfstakt: montags bis freitags von 12 bis 22 Uhr UTC stündlich (US-Handel samt Vor- und Nachbörse), sonst zwei- bis
-# dreimal am Tag. Holt den Wirtschaftskalender (Forex Factory) und den Fear-&-Greed-Index von CNN, alle drei Stunden
+# dreimal am Tag. Takt (Fassung 9): Ein eigener Kurswerk-Server kann die stündlichen Läufe selbst anstoßen (workflow_dispatch mit
+# quelle = takt), weil GitHub geplante Läufe oft verspätet startet oder auslässt; der Zeitplan hier bleibt dann die Reserve. Ein
+# geplanter oder angestoßener Lauf endet sofort, wenn der letzte Lauf keine 50 Minuten alt ist (Takt-Schwelle) – so gibt es in
+# einer Stunde keinen doppelten Lauf. Von Hand gestartet läuft er immer. Holt den Wirtschaftskalender (Forex Factory) und den Fear-&-Greed-Index von CNN, alle drei Stunden
 # die Konjunkturreihen der US-Notenbank St. Louis (FRED), und legt alles im Zweig „daten“ dieses Repositorys ab.
 # Der Scanner bewertet während des US-Handels etwa stündlich und nach Börsenschluss alle US-Aktien ab
 # 2 Mrd. $ Börsenwert (Technik, relative Stärke, Branche, Makro). Sein Rechenwerk holt er vom eigenen Kurswerk-Server
@@ -31,6 +34,11 @@ on:
     - cron: '23 2,7 * * 1-5'
     - cron: '23 6,14,22 * * 0,6'
   workflow_dispatch:
+    inputs:
+      quelle:
+        description: 'Wer startet: leer = von Hand (läuft immer) · takt = Zeitplan des eigenen Servers (Takt-Schwelle 50 Min.)'
+        required: false
+        default: ''
 permissions:
   contents: write
 concurrency:
@@ -41,7 +49,36 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: ${{ fromJSON(vars.LAUF_DECKEL || '35') }}
     steps:
+      - name: Takt prüfen (kein doppelter Lauf in derselben Stunde)
+        id: takt
+        timeout-minutes: 2
+        env:
+          GH_READ: ${{ github.token }}
+          COCKPIT_QUELLE: ${{ github.event_name == 'workflow_dispatch' && (inputs.quelle == 'takt' && 'takt' || 'hand') || github.event_name }}
+        run: |
+          node - <<'JS'
+          // Geplante (schedule) und vom eigenen Server angestoßene Läufe (takt) enden hier, wenn der letzte Lauf jünger als die
+          // Takt-Schwelle ist. Gelesen über die GitHub-API (nicht zwischengespeichert). Klappt das Lesen nicht, läuft der Lauf.
+          const fs = require('fs');
+          const REPO = process.env.GITHUB_REPOSITORY, NOW = Date.now(), Q = String(process.env.COCKPIT_QUELLE || ''), SCHWELLE = 50 * 60e3;
+          const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
+          const weiter = (v) => { try { if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, 'weiter=' + v + '\n'); } catch (e) { /* ohne läuft er */ } };
+          (async () => {
+            if (Q !== 'schedule' && Q !== 'takt') { log('Takt: von Hand gestartet – läuft'); return weiter(1); }
+            let t = 0;
+            try {
+              const r = await fetch('https://api.github.com/repos/' + REPO + '/contents/stand.json?ref=daten', { headers: { Accept: 'application/vnd.github.raw+json',
+                Authorization: 'Bearer ' + process.env.GH_READ, 'User-Agent': 'cockpit-daten', 'X-GitHub-Api-Version': '2022-11-28' }, signal: AbortSignal.timeout(15000) });
+              if (r.ok) t = +(JSON.parse(await r.text()).t) || 0;
+            } catch (e) { t = 0; }
+            const wer = Q === 'takt' ? 'Anstoß vom eigenen Server' : 'Zeitplan von GitHub', alt = t > 0 && NOW >= t ? Math.round((NOW - t) / 60000) : null;
+            if (alt != null && NOW - t < SCHWELLE) { log('Takt: ' + wer + ', letzter Lauf vor ' + alt + ' Min. – unter der Takt-Schwelle von 50 Min., dieser Lauf endet hier'); return weiter(0); }
+            log('Takt: ' + wer + (alt != null ? ', letzter Lauf vor ' + alt + ' Min.' : '') + ' – läuft');
+            weiter(1);
+          })().catch(() => weiter(1));
+          JS
       - name: Kalender, Konjunkturreihen und Stimmung holen
+        if: steps.takt.outputs.weiter != '0'
         timeout-minutes: 8
         env:
           GH_READ: ${{ github.token }}
@@ -231,17 +268,17 @@ jobs:
             }
             stand.dauer = Math.round((Date.now() - NOW) / 1000) + ' s';
             save();
-            stand.wf = 8;
+            stand.wf = 9;
             save();
             fs.writeFileSync('out/README.md', '# Daten fürs Börsen-Cockpit\n\nWird von der GitHub-Action „Cockpit-Daten“ erzeugt. Bitte nicht von Hand ändern.\n');
             log('Fertig:', JSON.stringify({ ff: stand.ff, cnn: stand.cnn, wege: stand.wege, reihen: Object.keys(makro.fred).length, dauer: stand.dauer }));
           })().catch((e) => { console.error(e); process.exit(1); });
           JS
       - name: Scanner (Technik aller großen US-Aktien)
-        if: always()
+        if: always() && steps.takt.outputs.weiter != '0'
         timeout-minutes: 30
         env:
-          COCKPIT_EVENT: ${{ github.event_name }}
+          COCKPIT_EVENT: ${{ inputs.quelle == 'takt' && 'takt' || github.event_name }}
           GH_READ: ${{ github.token }}
           ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
@@ -267,7 +304,7 @@ jobs:
           const read = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return null; } };
           const stand = read('out/stand.json') || { t: NOW, wege: {} };
           const save = () => fs.writeFileSync('out/stand.json', JSON.stringify(stand, null, 1));
-          stand.wf = 8;
+          stand.wf = 9;
           /* Abruf mit Zeitgrenze, Ergebnis { ok, status, text } */
           async function get(url, o) {
             o = o || {};
@@ -366,7 +403,7 @@ jobs:
           })().catch((e) => { console.error(e); keep('Fehler: ' + (e && e.message || e)); });
           JS
       - name: Im Zweig „daten“ ablegen
-        if: always()
+        if: always() && steps.takt.outputs.weiter != '0'
         env:
           TOKEN: ${{ github.token }}
         run: |
@@ -398,7 +435,7 @@ jobs:
           echo 'Abgelegt im Zweig daten.'
       # >>> zusatz
       - name: Nachlauf (eigener Server)
-        if: always()
+        if: always() && steps.takt.outputs.weiter != '0'
         continue-on-error: true
         timeout-minutes: 10
         env:
