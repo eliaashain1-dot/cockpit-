@@ -1,0 +1,127 @@
+{
+ "t": 1797062573004,
+ "ff": "ok · 103 Termine",
+ "fred": {
+  "CPIAUCSL": "behalten (keine Antwort nach 12 s)",
+  "CPILFESL": "behalten (keine Antwort nach 12 s)",
+  "T10YIE": "behalten (FRED sperrt in diesem Lauf)",
+  "FEDFUNDS": "behalten (FRED sperrt in diesem Lauf)",
+  "UNRATE": "behalten (FRED sperrt in diesem Lauf)",
+  "PAYEMS": "behalten (FRED sperrt in diesem Lauf)",
+  "ICSA": "behalten (FRED sperrt in diesem Lauf)",
+  "DGS10": "behalten (FRED sperrt in diesem Lauf)",
+  "DGS2": "behalten (FRED sperrt in diesem Lauf)",
+  "T10Y2Y": "behalten (FRED sperrt in diesem Lauf)",
+  "M2SL": "behalten (FRED sperrt in diesem Lauf)",
+  "WALCL": "behalten (FRED sperrt in diesem Lauf)",
+  "BAMLH0A0HYM2": "behalten (FRED sperrt in diesem Lauf)",
+  "ECBDFR": "behalten (FRED sperrt in diesem Lauf)",
+  "DTWEXBGS": "behalten (FRED sperrt in diesem Lauf)",
+  "VIXCLS": "behalten (FRED sperrt in diesem Lauf)"
+ },
+ "wege": {
+  "ff": "direkt",
+  "cnn": "direkt"
+ },
+ "tank": {
+  "m": "2026-12",
+  "n": 87,
+  "min": 220,
+  "l": 2,
+  "t1": 1796586216063,
+  "t": 1797062663165,
+  "hr": 1004
+ },
+ "cnn": "ok · 24 (extreme fear)",
+ "dauer": "54 s",
+ "wf": 9,
+ "rw": "kurswerk.online/rechenwerk.js",
+ "scan": "unverändert (aktuell genug)",
+ "scanT": 1797024111017,
+ "abd": {
+  "c": [
+   1593,
+   1600
+  ],
+  "alt": 331,
+  "a": 1593,
+  "f": 1262,
+  "vt": 100,
+  "vg": {
+   "tage": 6,
+   "reif": {
+    "ok": true,
+    "why": "5 Vergleichstage bestanden"
+   },
+   "letzt": {
+    "d": "2026-12-11",
+    "n": 331,
+    "k": 331,
+    "nv": 330,
+    "v": 330,
+    "sp": 1,
+    "be": 1,
+    "ga": 1593,
+    "gb": 331,
+    "u": 1600,
+    "kl": [
+     6,
+     5
+    ],
+    "sx": [
+     "FDX"
+    ]
+   }
+  },
+  "ms": {
+   "t": 1797024111017,
+   "z": 0,
+   "q": {
+    "n": [
+     359,
+     1262,
+     86
+    ],
+    "s": [
+     0,
+     12,
+     3
+    ],
+    "y": [
+     0,
+     8,
+     13
+    ],
+    "a": [
+     1593,
+     0,
+     2
+    ]
+   },
+   "w": {
+    "y": [
+     [
+      "HTTP 429",
+      8
+     ]
+    ],
+    "n": [
+     [
+      "HTTP 403",
+      1262
+     ]
+    ],
+    "s": [
+     [
+      "HTTP 403",
+      12
+     ]
+    ]
+   }
+  }
+ },
+ "nx": [
+  1797085380000,
+  1797114180000
+ ]
+}
