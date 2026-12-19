@@ -1,0 +1,126 @@
+{
+ "t": 1797705346338,
+ "ff": "ok · 131 Termine",
+ "fred": {
+  "CPIAUCSL": "ok · 131",
+  "CPILFESL": "ok · 131",
+  "T10YIE": "ok · 2749",
+  "FEDFUNDS": "ok · 132",
+  "UNRATE": "ok · 131",
+  "PAYEMS": "ok · 132",
+  "ICSA": "ok · 573",
+  "DGS10": "ok · 2748",
+  "DGS2": "ok · 2748",
+  "T10Y2Y": "ok · 2749",
+  "M2SL": "ok · 131",
+  "WALCL": "ok · 574",
+  "BAMLH0A0HYM2": "ok · 786",
+  "ECBDFR": "ok · 4017",
+  "DTWEXBGS": "ok · 2737",
+  "VIXCLS": "ok · 2798"
+ },
+ "wege": {
+  "ff": "direkt",
+  "fred": "API",
+  "cnn": "direkt"
+ },
+ "tank": {
+  "m": "2026-12",
+  "n": 161,
+  "min": 398,
+  "l": 3,
+  "t1": 1796586216063,
+  "t": 1797705442470,
+  "hr": 774
+ },
+ "cnn": "ok · 40 (fear)",
+ "dauer": "11 s",
+ "wf": 9,
+ "rw": "kurswerk.online/rechenwerk.js",
+ "scan": "ok · 1591 Aktien · Alpaca und Nasdaq · Abdeckung 1593 von 1600 · Kongress 70",
+ "scanT": 1797705357455,
+ "abd": {
+  "c": [
+   1593,
+   1600
+  ],
+  "alt": 1,
+  "a": 1592,
+  "f": 1592,
+  "vt": 100,
+  "vg": {
+   "tage": 11,
+   "reif": {
+    "ok": true,
+    "why": "5 Vergleichstage bestanden"
+   },
+   "letzt": {
+    "d": "2026-12-18",
+    "n": 1487,
+    "k": 1487,
+    "nv": 1486,
+    "v": 1393,
+    "sp": 5,
+    "be": 6,
+    "ga": 1592,
+    "gb": 1488,
+    "u": 1600,
+    "kl": [
+     6,
+     5
+    ],
+    "sx": [
+     "FDX",
+     "SKYD",
+     "MSGK",
+     "MIDD",
+     "CTVA"
+    ]
+   }
+  },
+  "ms": {
+   "t": 1797705357455,
+   "z": 0,
+   "q": {
+    "n": [
+     30,
+     0,
+     17
+    ],
+    "s": [
+     0,
+     9,
+     91
+    ],
+    "y": [
+     0,
+     10,
+     16
+    ],
+    "a": [
+     1592,
+     0,
+     2
+    ]
+   },
+   "w": {
+    "y": [
+     [
+      "HTTP 429",
+      10
+     ]
+    ],
+    "s": [
+     [
+      "keine Antwort",
+      9
+     ]
+    ]
+   }
+  }
+ },
+ "nx": [
+  1797718980000,
+  1797747780000
+ ]
+}
